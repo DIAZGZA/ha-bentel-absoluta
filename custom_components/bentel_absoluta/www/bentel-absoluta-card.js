@@ -24,6 +24,7 @@ const TEXT = {
     placeHint: "Toca un sensor de la lista y después el sitio del plano donde está. Los ya colocados se arrastran; si los tocas, vuelven a la lista.",
     placing: (n) => `Toca en el plano dónde está «${n}».`, allPlaced: "Todos los sensores están colocados.", floorName: "Nombre de la planta", removeFloor: "Quitar planta",
     askRemove: (n) => `¿Quitar la planta «${n}» del plano?`, tooBig: "Las imágenes ocupan demasiado. Prueba con otras más pequeñas.", badImage: "No se ha podido abrir esa imagen.", saveFailed: "No se ha podido guardar el plano.",
+    siren: "Sirena", quiet: "En reposo", addOther: "Añadir otro sensor de Home Assistant…",
     live: "En directo", goLive: "Ver en directo", liveHint: "Los sensores se actualizan al momento durante 10 minutos. Mientras tanto, la app del móvil no puede conectarse a la central.",
     openCount: (n) => (n === 1 ? "1 sensor abierto" : `${n} sensores abiertos`), allClosed: "Todo cerrado",
   },
@@ -44,6 +45,7 @@ const TEXT = {
     placeHint: "Tap a sensor in the list, then its place on the plan. Drag the placed ones; tap one to send it back to the list.",
     placing: (n) => `Tap where “${n}” is on the plan.`, allPlaced: "Every sensor has its place.", floorName: "Floor name", removeFloor: "Remove floor",
     askRemove: (n) => `Remove “${n}” from the plan?`, tooBig: "The images are too large. Try smaller ones.", badImage: "That image could not be opened.", saveFailed: "The plan could not be saved.",
+    siren: "Siren", quiet: "Quiet", addOther: "Add another Home Assistant sensor…",
     live: "Live", goLive: "Live view", liveHint: "Sensors update instantly for 10 minutes. Meanwhile the mobile app cannot connect to the panel.",
     openCount: (n) => (n === 1 ? "1 open sensor" : `${n} open sensors`), allClosed: "All closed",
   },
@@ -60,6 +62,23 @@ const KINDS = [
   [/puerta|door|entrada|portal/i, "mdi:door-closed", "mdi:door-open", true],
 ];
 const OTHER = [null, "mdi:shield-check-outline", "mdi:shield-alert-outline", true];
+// Anything else from Home Assistant that can be put on the plan:
+// domain -> [states that light it up, idle icon, active icon, look when active].
+const OTHERS = {
+  binary_sensor: [["on"], "mdi:radiobox-blank", "mdi:radiobox-marked", "open"],
+  camera: [[], "mdi:cctv", "mdi:cctv", "open"],
+  cover: [["open", "opening", "closing"], "mdi:window-shutter", "mdi:window-shutter-open", "open"],
+  light: [["on"], "mdi:lightbulb-outline", "mdi:lightbulb-on", "lit"],
+  lock: [["unlocked", "open", "opening", "unlocking", "jammed"], "mdi:lock", "mdi:lock-open-variant", "open"],
+  siren: [["on"], "mdi:bullhorn-outline", "mdi:bullhorn", "alarm"],
+};
+const CLASSES = {
+  door: ["mdi:door-closed", "mdi:door-open"], garage_door: ["mdi:garage-variant", "mdi:garage-open-variant"], window: ["mdi:window-closed-variant", "mdi:window-open-variant"],
+  opening: ["mdi:door-closed", "mdi:door-open"], motion: ["mdi:motion-sensor", "mdi:motion-sensor"], occupancy: ["mdi:home-outline", "mdi:home-account"], presence: ["mdi:home-outline", "mdi:home-account"],
+  smoke: ["mdi:smoke-detector-variant", "mdi:smoke-detector-variant-alert"], gas: ["mdi:gas-cylinder", "mdi:gas-cylinder"], carbon_monoxide: ["mdi:molecule-co", "mdi:molecule-co"],
+  moisture: ["mdi:water-off-outline", "mdi:water-alert"], vibration: ["mdi:vibrate-off", "mdi:vibrate"], tamper: ["mdi:shield-check-outline", "mdi:shield-alert-outline"],
+};
+const DANGER = ["smoke", "gas", "carbon_monoxide", "moisture", "safety", "tamper"];
 const LOOK = {
   disarmed: ["off", "mdi:shield-off-outline"], armed_away: ["on", "mdi:shield-lock"], armed_home: ["on", "mdi:shield-home"],
   armed_night: ["on", "mdi:shield-lock"], partly: ["on", "mdi:shield-half-full"], triggered: ["bad", "mdi:bell-ring"],
@@ -161,6 +180,9 @@ li time { color: var(--b-ink2); font-size: .8rem; text-align: right; }
 .pin.open { color: #231500; background: #ffb020; border-color: #b35c00; animation: b-glow 1.4s ease-out infinite; --g: #ffb020; z-index: 2; }
 .pin.alarm { color: #fff; background: #d32020; border-color: #7f1010; animation: b-glow .9s ease-out infinite; --g: #d32020; z-index: 2; }
 .pin.bypassed, .pin.unknown { border-style: dashed; color: #77838f; }
+.pin.lit { color: #3a2c00; background: #ffe27a; border-color: #b89000; }
+.pin.siren { border-radius: 9px; }
+.other { flex: 1 1 260px; min-width: 0; font: inherit; font-size: .86rem; color: var(--b-ink); background: var(--b-soft); border: 1px solid var(--b-line); border-radius: 999px; padding: 8px 14px; }
 .pin.key { border-radius: 9px; color: #fff; background: #52606d; border-color: #28323c; }
 .pin.key.on { background: #0a7d55; border-color: #04513a; }
 .pin.key.bad { background: #d32020; border-color: #7f1010; }
@@ -274,7 +296,7 @@ class BentelAbsolutaCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     const own = Object.values(hass.entities || {}).filter((e) => e.platform === DOMAIN);
-    const seen = [hass.themes?.darkMode, hass.language, ...own.flatMap((e) => [hass.states[e.entity_id], hass.devices?.[e.device_id]])];
+    const seen = [hass.themes?.darkMode, hass.language, ...own.flatMap((e) => [hass.states[e.entity_id], hass.devices?.[e.device_id]]), ...this._others().map((id) => hass.states[id])];
     if (this._seen?.length === seen.length && seen.every((v, i) => v === this._seen[i])) return;
     this._seen = seen;
     this._own = own;
@@ -283,6 +305,12 @@ class BentelAbsolutaCard extends HTMLElement {
   }
 
   // ------------------------------------------------------------------ data
+
+  /** Entities of other integrations placed on a plan. */
+  _others() {
+    const floors = [...Object.values(this._plans), this._edit?.floors].flatMap((f) => f || []);
+    return floors.flatMap((f) => f.items.map((i) => i.id)).filter((id) => id.includes("."));
+  }
 
   _collect() {
     const devices = new Map();
@@ -434,14 +462,20 @@ class BentelAbsolutaCard extends HTMLElement {
       e.panel_event?.state.attributes.recent?.length > 0 && this._events(e.panel_event)));
   }
 
+  /** The whole house at a glance, or null when the panel is not reachable. */
+  _state({ e, parts }) {
+    if (missing(e.panel.state)) return null;
+    const state = e.panel.state.state;
+    const states = parts.map((p) => p.e.partition.state.state);
+    if (states.includes("triggered")) return "triggered";
+    return state === "disarmed" && states.some((s) => s.startsWith("armed")) ? "partly" : state;
+  }
+
   _hero(panel) {
     const t = this._t;
-    const { e, parts, zones } = panel;
-    const offline = missing(e.panel.state);
-    let state = offline ? null : e.panel.state.state;
-    const states = parts.map((p) => p.e.partition.state.state);
-    if (state !== null && states.includes("triggered")) state = "triggered";
-    if (state === "disarmed" && states.some((s) => s.startsWith("armed"))) state = "partly";
+    const { e, zones } = panel;
+    const state = this._state(panel);
+    const offline = state === null;
     const [look, name] = LOOK[state] || ["off", "mdi:shield-alert-outline"];
     const open = zones.filter((z) => z.status === "open" || z.status === "alarm").length;
     const read = e.last_read?.state.state;
@@ -511,9 +545,10 @@ class BentelAbsolutaCard extends HTMLElement {
     }
     const edit = this._edit;
     const placed = new Set(edit.floors.flatMap((f) => f.items.map((i) => i.id)));
-    const items = [{ id: "keypad", name: t.keypad, icon: "mdi:dialpad" }, ...panel.zones.map((z) => ({ id: z.device, name: z.name, icon: z.kind[1] }))];
-    const left = items.filter((i) => !placed.has(i.id));
-    const picked = items.find((i) => i.id === edit.pick);
+    const items = [{ id: "keypad", name: t.keypad, icon: "mdi:dialpad" }, { id: "siren", name: t.siren, icon: "mdi:bullhorn-outline" }, ...panel.zones.map((z) => ({ id: z.device, name: z.name, icon: z.kind[1] }))];
+    // There may be several sirens, so that one always stays in the list.
+    const left = items.filter((i) => !placed.has(i.id) || i.id === "siren");
+    const picked = items.find((i) => i.id === edit.pick) || (edit.pick && { name: this._label(edit.pick) });
     const file = h("input", { type: "file", accept: "image/png,image/jpeg,image/webp,image/svg+xml", multiple: true, hidden: true, onchange: (ev) => this._addFloors([...ev.target.files]) });
     return h("div", {},
       h("div", { class: "top" }, h("h3", {}, t.plan), h("div", { class: "row" },
@@ -522,11 +557,34 @@ class BentelAbsolutaCard extends HTMLElement {
         h("button", { class: "chip", "aria-pressed": "true", onclick: () => this._savePlan() }, icon("mdi:check"), t.save))),
       edit.error && h("div", { class: "note", role: "alert" }, icon("mdi:alert-outline"), edit.error),
       edit.floors.length > 0 && [
-        h("p", { class: "hint", role: "status" }, picked ? t.placing(picked.name) : left.length ? t.placeHint : t.allPlaced),
+        h("p", { class: "hint", role: "status" }, picked ? t.placing(picked.name) : left.length > 1 ? t.placeHint : t.allPlaced),
         h("div", { class: "row tray" }, left.map((i) => h("button", { class: "chip", "aria-pressed": String(i.id === edit.pick),
-          onclick: () => { edit.pick = edit.pick === i.id ? null : i.id; this._render(); } }, icon(i.icon), i.name))),
+          onclick: () => { edit.pick = edit.pick === i.id ? null : i.id; this._render(); } }, icon(i.icon), i.name)), this._otherPicker(placed)),
         h("div", { class: "floors" }, edit.floors.map((f, index) => this._floor(panel, f, index))),
       ]);
+  }
+
+  _label(entityId) {
+    return this._hass.states[entityId]?.attributes.friendly_name || entityId;
+  }
+
+  /** A search box with every sensor, camera, light… of other integrations. */
+  _otherPicker(placed) {
+    const own = new Set(this._own.map((e) => e.entity_id));
+    const ids = Object.keys(this._hass.states).filter((id) => id.split(".")[0] in OTHERS && !own.has(id) && !placed.has(id) && !this._hass.entities?.[id]?.hidden);
+    if (!ids.length) return null;
+    const names = new Map(ids.map((id) => [`${this._label(id)} · ${id}`, id]));
+    const list = h("datalist", { id: "others" }, [...names.keys()].sort((a, b) => a.localeCompare(b)).map((value) => h("option", { value })));
+    const input = h("input", { class: "other", list: "others", placeholder: this._t.addOther, "aria-label": this._t.addOther, "data-floor": "other", autocomplete: "off", value: this._edit.search });
+    input.addEventListener("input", () => {
+      const id = names.get(input.value);
+      this._edit.search = id ? "" : input.value;
+      if (!id) return;
+      this._edit.pick = id;
+      input.blur();
+      this._render();
+    });
+    return [input, list];
   }
 
   _floor(panel, floor, index = null) {
@@ -553,21 +611,46 @@ class BentelAbsolutaCard extends HTMLElement {
       map);
   }
 
+  /** Name, look, text, icon and what opens on tap (the keypad arms instead). */
+  _pinLook(panel, id) {
+    const t = this._t;
+    if (id === "keypad") {
+      const state = panel.e.panel.state.state;
+      return { name: t.keypad, icon: "mdi:dialpad", value: t[state] || t.unknown, look: `key ${missing(panel.e.panel.state) ? "" : (LOOK[state] || [""])[0]}` };
+    }
+    if (id === "siren") {
+      const state = this._state(panel);
+      const on = state === "triggered";
+      return { name: t.siren, icon: on ? "mdi:bullhorn" : "mdi:bullhorn-outline", value: on ? t.triggered : state ? t.quiet : t.unknown, look: `siren ${on ? "alarm" : state ? "closed" : "unknown"}`, more: panel.e.panel.id };
+    }
+    if (id.includes(".")) {
+      const state = this._hass.states[id];
+      const [states, idle, active, look] = OTHERS[id.split(".")[0]] || OTHERS.binary_sensor;
+      const kind = state?.attributes.device_class;
+      const on = states.includes(state?.state);
+      const icons = (id.startsWith("binary_sensor.") && CLASSES[kind]) || [idle, active];
+      return { name: this._label(id), icon: state?.attributes.icon || icons[on ? 1 : 0], more: id,
+        value: missing(state) ? t.unknown : this._hass.formatEntityState?.(state) || state.state,
+        look: missing(state) ? "unknown" : !on ? "closed" : DANGER.includes(kind) ? "alarm" : look };
+    }
+    const zone = panel.zones.find((z) => z.device === id);
+    if (!zone) return null;
+    const active = zone.status === "open" || zone.status === "alarm";
+    return { name: zone.name, look: zone.status, value: this._zoneLabel(zone), more: zone.e.zone_opening.id,
+      icon: zone.status === "bypassed" ? "mdi:shield-off-outline" : zone.kind[active ? 2 : 1] };
+  }
+
   _pin(panel, floor, item, edit) {
     const t = this._t;
-    const zone = panel.zones.find((z) => z.device === item.id);
-    const keypad = item.id === "keypad";
-    if (!zone && !keypad) return null;
     const state = panel.e.panel.state.state;
-    const name = keypad ? t.keypad : zone.name;
-    const active = zone && (zone.status === "open" || zone.status === "alarm");
-    const look = keypad ? `key ${missing(panel.e.panel.state) ? "" : (LOOK[state] || [""])[0]}` : zone.status;
-    const value = keypad ? t[state] || t.unknown : this._zoneLabel(zone);
+    const found = this._pinLook(panel, item.id);
+    if (!found) return null;
+    const { name, look, value, icon: image, more } = found;
     const pin = h("button", { class: `pin ${look}`, style: `left:${item.x * 100}%;top:${item.y * 100}%`, "aria-label": `${name}: ${value}` },
-      icon(keypad ? "mdi:dialpad" : zone.status === "bypassed" ? "mdi:shield-off-outline" : zone.kind[active ? 2 : 1]), h("span", {}, name));
+      icon(image), h("span", {}, name));
     if (!edit) {
       pin.addEventListener("click", () => {
-        if (!keypad) this._more(zone.e.zone_opening.id);
+        if (more) this._more(more);
         else if (!missing(panel.e.panel.state) && !this._busy) this._alarm(panel, panel.e.panel, t.whole, state === "disarmed" ? "alarm_arm_away" : "alarm_disarm");
       });
       return pin;

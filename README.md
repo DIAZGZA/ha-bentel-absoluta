@@ -100,7 +100,8 @@ Antes de armar, te avisa si hay algo abierto.
 ## 🗺️ El plano de tu casa
 
 1. En la tarjeta, pulsa **Añadir el plano de la casa → Añadir imágenes** y elige una imagen por planta (PNG, JPG, WebP o SVG). El nombre del archivo será el de la planta.
-2. Toca un sensor o el **teclado** en la lista y después su sitio en el plano.
+2. Toca un sensor, el **teclado** o la **sirena** en la lista y después su sitio en el plano. Puedes poner varias sirenas.
+   - Con **Añadir otro sensor de Home Assistant** buscas los de otras marcas: puertas, humo, inundación, cámaras, luces, persianas o cerraduras.
 3. Arrastra los que quieras mover y pulsa **Guardar**.
 
 | Color | Significado |
@@ -110,7 +111,7 @@ Antes de armar, te avisa si hay algo abierto.
 | 🔴 Rojo, con destello | En alarma |
 | Borde discontinuo | Excluido o sin datos |
 
-Al tocar el teclado del plano puedes armar o desarmar.
+Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo cuando la alarma ha saltado: la central no dice si está sonando. Los sensores de otras marcas **solo se ven en el plano, no hacen saltar la alarma**.
 
 🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
 
@@ -139,6 +140,7 @@ Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la 
 - **Sin el modo en directo, una detección breve no se ve en el plano**, porque las zonas se leen cada varios minutos. Las alarmas sí llegan con los avisos.
 - **«Sin retardo»** arma todo al instante, sin tiempo de salida. En la tarjeta estándar de Home Assistant aparece como **Noche**.
 - Todavía no se distinguen sabotaje, batería baja ni corte de luz: solo el número de averías.
+- Si el instalador añade zonas a la central, aparecen solas en la siguiente lectura.
 - Usa la nube de Bentel, que no es pública ni está documentada. Puede variar según la central.
 
 ## 🆘 Ayuda

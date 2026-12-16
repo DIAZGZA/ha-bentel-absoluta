@@ -20,7 +20,7 @@
 
 - Arm and disarm the whole house or each partition: away, stay or no delay.
 - State of every zone, zones in alarm, and zone bypass.
-- Floor plan with your sensors and keypad, which light up when they detect.
+- Floor plan with your sensors, keypad and sirens, plus sensors, cameras and lights from other brands, which light up when they detect. Those other devices are only shown: they do not trigger the alarm.
 - Live view: instant changes for 10 minutes, when you need them.
 - Panel history, an event entity and two ready-made automations.
 - Optional code to disarm, and also to arm if you want.

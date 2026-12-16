@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
@@ -11,7 +13,14 @@ from . import BentelAbsolutaConfigEntry
 from .api import BentelAbsolutaApiClient
 from .const import CONF_CODE, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator
-from .entity import BentelAbsolutaEntity, all_zone_ids, find_zone, panel_device_info, zone_device_info
+from .entity import (
+    BentelAbsolutaEntity,
+    add_as_they_appear,
+    all_zone_ids,
+    find_zone,
+    panel_device_info,
+    zone_device_info,
+)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
@@ -27,12 +36,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     for group in coordinator.data.get("main", {}).get("armingLabels", {}):
         entities.append(BentelAbsolutaGroupSwitch(coordinator, serial, name, group))
 
-    for zone_id, label in all_zone_ids(coordinator.data).items():
-        zone = find_zone(coordinator.data, zone_id)
-        if zone and zone["bypassable"]:
-            entities.append(BentelAbsolutaZoneBypassSwitch(coordinator, serial, zone_id, label))
-
     async_add_entities(entities)
+
+    def bypassable(data: dict[str, Any]) -> dict[int, str]:
+        return {
+            zone_id: label
+            for zone_id, label in all_zone_ids(data).items()
+            if (zone := find_zone(data, zone_id)) and zone["bypassable"]
+        }
+
+    add_as_they_appear(
+        coordinator,
+        async_add_entities,
+        bypassable,
+        lambda key, label: [BentelAbsolutaZoneBypassSwitch(coordinator, serial, key, label)],
+    )
 
 
 class BentelAbsolutaLiveSwitch(BentelAbsolutaEntity, SwitchEntity):

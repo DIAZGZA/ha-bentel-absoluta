@@ -22,8 +22,8 @@ _IMAGE = vol.All(
 )
 _SHARE = vol.All(vol.Coerce(float), vol.Range(min=0, max=1))
 _ITEM = {
-    # A zone's device id, or "keypad".
-    vol.Required("id"): vol.All(str, vol.Length(min=1, max=64)),
+    # A zone's device id, "keypad", "siren" or any entity id.
+    vol.Required("id"): vol.All(str, vol.Length(min=1, max=255)),
     vol.Required("x"): _SHARE,
     vol.Required("y"): _SHARE,
 }

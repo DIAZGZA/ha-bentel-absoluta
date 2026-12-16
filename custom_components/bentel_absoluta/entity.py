@@ -7,9 +7,13 @@ silently creating a duplicate device for something that should be one.
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
 from typing import Any
 
+from homeassistant.core import callback
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN
@@ -83,6 +87,37 @@ def find_zone(data: dict[str, Any], zone_id: int) -> dict[str, Any] | None:
                 "bypassable": group["zoneBypassable"][idx],
             }
     return None
+
+
+def all_partition_ids(data: dict[str, Any]) -> dict[int, str]:
+    """partitionId -> label."""
+    status = data.get("status", {})
+    labels = status.get("partitionLabels", [])
+    return {
+        partition_id: labels[i] if i < len(labels) else f"Partition {partition_id}"
+        for i, partition_id in enumerate(status.get("partitionIds", []))
+    }
+
+
+def add_as_they_appear(
+    coordinator: BentelAbsolutaCoordinator,
+    async_add_entities: AddEntitiesCallback,
+    found: Callable[[dict[str, Any]], dict[int, str]],
+    build: Callable[[int, str], Iterable[Entity]],
+) -> None:
+    """Create the entities of every zone or partition, now and whenever the
+    installer adds one to the panel."""
+    known: set[int] = set()
+
+    @callback
+    def check() -> None:
+        new = {key: label for key, label in found(coordinator.data).items() if key not in known}
+        if new:
+            known.update(new)
+            async_add_entities([e for key, label in new.items() for e in build(key, label)])
+
+    check()
+    coordinator.entry.async_on_unload(coordinator.async_add_listener(check))
 
 
 class BentelAbsolutaEntity(CoordinatorEntity[BentelAbsolutaCoordinator]):

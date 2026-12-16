@@ -30,7 +30,13 @@ from .const import (
     DOMAIN,
 )
 from .coordinator import BentelAbsolutaCoordinator
-from .entity import BentelAbsolutaEntity, panel_device_info, partition_device_info
+from .entity import (
+    BentelAbsolutaEntity,
+    add_as_they_appear,
+    all_partition_ids,
+    panel_device_info,
+    partition_device_info,
+)
 
 # State mapping: a direct 1:1 passthrough of the partitionArming request
 # enum into status.armingStatus[i]. armed_night is a deliberate reuse of
@@ -50,16 +56,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     serial = entry.data[CONF_SERIAL]
     name = entry.data[CONF_NAME]
 
-    entities: list[AlarmControlPanelEntity] = [BentelAbsolutaGlobalAlarm(coordinator, serial, name)]
-
-    status = coordinator.data.get("status", {})
-    partition_ids = status.get("partitionIds", [])
-    partition_labels = status.get("partitionLabels", [])
-    for i, partition_id in enumerate(partition_ids):
-        label = partition_labels[i] if i < len(partition_labels) else f"Partition {partition_id}"
-        entities.append(BentelAbsolutaPartitionAlarm(coordinator, serial, partition_id, label))
-
-    async_add_entities(entities)
+    async_add_entities([BentelAbsolutaGlobalAlarm(coordinator, serial, name)])
+    add_as_they_appear(
+        coordinator,
+        async_add_entities,
+        all_partition_ids,
+        lambda key, label: [BentelAbsolutaPartitionAlarm(coordinator, serial, key, label)],
+    )
 
 
 class BentelAbsolutaAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity):

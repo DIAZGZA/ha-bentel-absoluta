@@ -14,6 +14,8 @@ from .const import CONF_NAME, CONF_SERIAL, ZONE_STATUS_ALARM, ZONE_STATUS_BYPASS
 from .coordinator import BentelAbsolutaCoordinator
 from .entity import (
     BentelAbsolutaEntity,
+    add_as_they_appear,
+    all_partition_ids,
     all_zone_ids,
     find_zone,
     panel_device_info,
@@ -27,23 +29,27 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     serial = entry.data[CONF_SERIAL]
     name = entry.data[CONF_NAME]
 
-    entities: list[BinarySensorEntity] = [
-        BentelAbsolutaInstallerRemoteAccess(coordinator, serial, name),
-        BentelAbsolutaAlarmActive(coordinator, serial, name),
-    ]
-
-    status = coordinator.data.get("status", {})
-    partition_ids = status.get("partitionIds", [])
-    partition_labels = status.get("partitionLabels", [])
-    for i, partition_id in enumerate(partition_ids):
-        label = partition_labels[i] if i < len(partition_labels) else f"Partition {partition_id}"
-        entities.append(BentelAbsolutaPartitionNotReady(coordinator, serial, partition_id, label))
-
-    for zone_id, label in all_zone_ids(coordinator.data).items():
-        entities.append(BentelAbsolutaZoneOpening(coordinator, serial, zone_id, label))
-        entities.append(BentelAbsolutaZoneAlarm(coordinator, serial, zone_id, label))
-
-    async_add_entities(entities)
+    async_add_entities(
+        [
+            BentelAbsolutaInstallerRemoteAccess(coordinator, serial, name),
+            BentelAbsolutaAlarmActive(coordinator, serial, name),
+        ]
+    )
+    add_as_they_appear(
+        coordinator,
+        async_add_entities,
+        all_partition_ids,
+        lambda key, label: [BentelAbsolutaPartitionNotReady(coordinator, serial, key, label)],
+    )
+    add_as_they_appear(
+        coordinator,
+        async_add_entities,
+        all_zone_ids,
+        lambda key, label: [
+            BentelAbsolutaZoneOpening(coordinator, serial, key, label),
+            BentelAbsolutaZoneAlarm(coordinator, serial, key, label),
+        ],
+    )
 
 
 class BentelAbsolutaInstallerRemoteAccess(BentelAbsolutaEntity, BinarySensorEntity):

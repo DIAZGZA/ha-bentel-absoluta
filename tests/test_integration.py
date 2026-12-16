@@ -398,7 +398,10 @@ async def test_plan_is_private_and_removed_with_the_panel(
         {
             "name": "Baja",
             "image": "data:image/png;base64,AAAA",
-            "items": [{"id": "keypad", "x": 0.5, "y": 1}],
+            "items": [
+                {"id": "keypad", "x": 0.5, "y": 1},
+                {"id": f"binary_sensor.{'x' * 200}", "x": 0, "y": 0},
+            ],
         }
     ]
     admin = await hass_ws_client(hass)
@@ -432,3 +435,39 @@ async def test_live_view_never_lies_after_a_failure(hass, panel, error):
         await asyncio.sleep(0.1)
     assert state(hass, "switch", "live") == "off"
     assert panel.opened == panel.closed
+
+
+async def test_new_zones_and_partitions_appear_without_reloading(hass, panel):
+    entry = await add(hass)
+    registry = er.async_get(hass)
+    assert not registry.async_get_entity_id("binary_sensor", DOMAIN, f"{SERIAL}:zone:0:opening")
+    status = panel.pages["status"]
+    status["partitionIds"] = [1, 2, 0]
+    status["partitionLabels"].append("Exterior")
+    status["partitionStatus"].append(0)
+    status["armingStatus"].append(0)
+    status["zones"].append(
+        {
+            # Real panels number from 0, and some zones cannot be bypassed.
+            "zoneIds": [0, 9],
+            "zoneLabels": ["Porche", "Humo"],
+            "zoneStatus": [5, 0],
+            "zoneBypass": [False, False],
+            "zoneBypassable": [True, False],
+        }
+    )
+    await call(hass, "button", "press", "read_now")
+    await hass.async_block_till_done()
+
+    assert state(hass, "binary_sensor", "zone:0:opening") == "on"
+    assert state(hass, "binary_sensor", "zone:9:alarm") == "off"
+    assert state(hass, "switch", "zone:0:bypass") == "off"
+    assert not registry.async_get_entity_id("switch", DOMAIN, f"{SERIAL}:zone:9:bypass")
+    assert state(hass, "alarm_control_panel", "partition:0:alarm") == "disarmed"
+
+    # Nothing is created twice, and nothing is left listening after unloading.
+    total = len(hass.states.async_all())
+    await call(hass, "button", "press", "read_now")
+    await hass.async_block_till_done()
+    assert len(hass.states.async_all()) == total
+    assert await hass.config_entries.async_unload(entry.entry_id)

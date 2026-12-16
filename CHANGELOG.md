@@ -1,5 +1,11 @@
 # Historial de cambios
 
+## 0.3.0 · 16/12/2026
+
+- **Nuevo:** sirena en el plano, en rojo cuando la alarma ha saltado. Puedes colocar varias.
+- **Nuevo:** sensores de otras marcas en el plano: puertas, movimiento, humo, inundación, cámaras, luces, persianas y cerraduras. Solo se ven: no hacen saltar la alarma.
+- **Nuevo:** las zonas y particiones que añada el instalador aparecen solas, sin recargar la integración.
+
 ## 0.2.0 · 16/12/2026
 
 Primera versión de este repositorio, a partir de la 0.1.1 de [CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta).
