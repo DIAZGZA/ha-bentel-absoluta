@@ -11,12 +11,24 @@ from homeassistant.components.alarm_control_panel import (
     AlarmControlPanelEntity,
     AlarmControlPanelEntityFeature,
     AlarmControlPanelState,
+    CodeFormat,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import BentelAbsolutaConfigEntry
-from .const import ARMING_AWAY, ARMING_DISARM, ARMING_NO_DELAY, ARMING_STAY, CONF_NAME, CONF_SERIAL
+from .const import (
+    ARMING_AWAY,
+    ARMING_DISARM,
+    ARMING_NO_DELAY,
+    ARMING_STAY,
+    CONF_CODE,
+    CONF_CODE_ARM,
+    CONF_NAME,
+    CONF_SERIAL,
+    DOMAIN,
+)
 from .coordinator import BentelAbsolutaCoordinator
 from .entity import BentelAbsolutaEntity, panel_device_info, partition_device_info
 
@@ -50,11 +62,28 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     async_add_entities(entities)
 
 
-class BentelAbsolutaGlobalAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity):
+class BentelAbsolutaAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity):
+    """Optional Home Assistant code, shared by every alarm entity."""
+
+    def __init__(self, coordinator: BentelAbsolutaCoordinator, unique_id: str) -> None:
+        super().__init__(coordinator, unique_id)
+        options = coordinator.entry.options
+        self._code: str | None = options.get(CONF_CODE) or None
+        self._attr_code_arm_required = bool(self._code and options.get(CONF_CODE_ARM))
+        if self._code:
+            self._attr_code_format = (
+                CodeFormat.NUMBER if self._code.isdecimal() else CodeFormat.TEXT
+            )
+
+    def _check_code(self, code: str | None, needed: bool = True) -> None:
+        if self._code and needed and code != self._code:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="wrong_code")
+
+
+class BentelAbsolutaGlobalAlarm(BentelAbsolutaAlarm):
     """Whole-panel arm/disarm - `main.globalArmingStatus`."""
 
-    _attr_name = "Alarm"
-    _attr_code_arm_required = False
+    _attr_translation_key = "panel"
     _attr_supported_features = AlarmControlPanelEntityFeature.ARM_AWAY
 
     def __init__(self, coordinator: BentelAbsolutaCoordinator, serial: str, name: str) -> None:
@@ -67,26 +96,29 @@ class BentelAbsolutaGlobalAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity):
         main = self.coordinator.data.get("main", {})
         if main.get("alarmNum", 0) > 0:
             return AlarmControlPanelState.TRIGGERED
-        if main.get("globalArmingStatus"):
-            return AlarmControlPanelState.ARMED_AWAY
-        return AlarmControlPanelState.DISARMED
+        armed = main.get("globalArmingStatus")
+        if armed is None:
+            # Never claim "disarmed" without having read it from the panel.
+            return None
+        return AlarmControlPanelState.ARMED_AWAY if armed else AlarmControlPanelState.DISARMED
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
+        self._check_code(code)
         await self.coordinator.async_run_command(
             lambda api, session_id: api.put_global_arming(session_id, False)
         )
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
+        self._check_code(code, self._attr_code_arm_required)
         await self.coordinator.async_run_command(
             lambda api, session_id: api.put_global_arming(session_id, True)
         )
 
 
-class BentelAbsolutaPartitionAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity):
+class BentelAbsolutaPartitionAlarm(BentelAbsolutaAlarm):
     """Per-partition 4-mode arm/disarm - `status.armingStatus[i]`."""
 
-    _attr_name = "Alarm"
-    _attr_code_arm_required = False
+    _attr_translation_key = "partition"
     _attr_supported_features = (
         AlarmControlPanelEntityFeature.ARM_HOME
         | AlarmControlPanelEntityFeature.ARM_AWAY
@@ -99,7 +131,7 @@ class BentelAbsolutaPartitionAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity
         super().__init__(coordinator, f"{serial}:partition:{partition_id}:alarm")
         self._serial = serial
         self._partition_id = partition_id
-        self._attr_device_info = partition_device_info(serial, partition_id, label)
+        self._attr_device_info = partition_device_info(coordinator, serial, partition_id, label)
 
     def _index(self) -> int | None:
         ids = self.coordinator.data.get("status", {}).get("partitionIds", [])
@@ -126,13 +158,17 @@ class BentelAbsolutaPartitionAlarm(BentelAbsolutaEntity, AlarmControlPanelEntity
         )
 
     async def async_alarm_disarm(self, code: str | None = None) -> None:
+        self._check_code(code)
         await self._arm(ARMING_DISARM)
 
     async def async_alarm_arm_home(self, code: str | None = None) -> None:
+        self._check_code(code, self._attr_code_arm_required)
         await self._arm(ARMING_STAY)
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
+        self._check_code(code, self._attr_code_arm_required)
         await self._arm(ARMING_AWAY)
 
     async def async_alarm_arm_night(self, code: str | None = None) -> None:
+        self._check_code(code, self._attr_code_arm_required)
         await self._arm(ARMING_NO_DELAY)

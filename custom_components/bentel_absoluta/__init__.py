@@ -12,15 +12,24 @@ from dataclasses import dataclass
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.typing import ConfigType
 
 from .api import BentelAbsolutaApiClient
-from .const import CONF_CLIENT_ID
-from .coordinator import BentelAbsolutaCoordinator
+from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
+from .coordinator import BentelAbsolutaCoordinator, sync_store
+from .frontend import async_register_card
+from .plan import async_register_plan, plan_store
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 PLATFORMS: list[Platform] = [
     Platform.ALARM_CONTROL_PANEL,
     Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.EVENT,
     Platform.SENSOR,
     Platform.SWITCH,
 ]
@@ -37,6 +46,13 @@ class BentelAbsolutaData:
 type BentelAbsolutaConfigEntry = ConfigEntry[BentelAbsolutaData]
 
 
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Make the dashboard card available."""
+    await async_register_card(hass)
+    async_register_plan(hass)
+    return True
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> bool:
     session = async_get_clientsession(hass)
     api = BentelAbsolutaApiClient(session, entry.data[CONF_CLIENT_ID])
@@ -46,7 +62,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     await coordinator.async_config_entry_first_refresh()
 
     entry.runtime_data = BentelAbsolutaData(api=api, coordinator=coordinator)
-    entry.async_on_unload(entry.add_update_listener(_async_update_listener))
+    # Partitions and zones hang from this device, so it has to exist first.
+    panel = dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id,
+        identifiers={(DOMAIN, entry.data[CONF_SERIAL])},
+        name=entry.data[CONF_NAME],
+        manufacturer="Bentel",
+        model="Absoluta",
+    )
+    coordinator.panel_device_id = panel.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
@@ -56,6 +80,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEnt
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def _async_update_listener(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> None:
-    """Options (poll intervals) changed - reload to pick them up."""
-    await hass.config_entries.async_reload(entry.entry_id)
+async def async_remove_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> None:
+    """Leave nothing behind when the panel is removed."""
+    await plan_store(hass, entry.entry_id).async_remove()
+    await sync_store(hass, entry.entry_id).async_remove()

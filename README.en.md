@@ -1,0 +1,66 @@
+<p align="center">
+  <img src="custom_components/bentel_absoluta/brand/logo@2x.png" alt="Ha-Bentel for Home Assistant" width="520">
+</p>
+
+<h1 align="center">🛡️ Bentel Absoluta alarm</h1>
+
+<p align="center">
+  Control your Bentel Absoluta alarm from Home Assistant<br>
+  and see on your own floor plan which sensor is active.
+</p>
+
+<p align="center">
+  <a href="README.md">🇪🇸 Español</a> · <b>🇬🇧 English</b>
+</p>
+
+> [!IMPORTANT]
+> **Unofficial** integration, not related to Bentel. Use it as an extra: your siren, keypad and the panel's own app remain the main ones.
+
+## ✨ Features
+
+- Arm and disarm the whole house or each partition: away, stay or no delay.
+- State of every zone, zones in alarm, and zone bypass.
+- Floor plan with your sensors and keypad, which light up when they detect.
+- Live view: instant changes for 10 minutes, when you need them.
+- Panel history, an event entity and two ready-made automations.
+- Optional code to disarm, and also to arm if you want.
+
+## 🚀 Quick install
+
+You need [HACS](https://hacs.xyz) and Home Assistant 2026.10 or later.
+
+1. Download the integration and **restart Home Assistant**.
+
+   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration)
+2. Close the Bentel mobile app and add the integration with your panel's **serial number** and **PIN**.
+
+   [![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bentel_absoluta)
+
+**Coming from the CodeEcho-dev version?** Remove it in HACS only, not in *Devices & services*, then install this one and restart. Your settings and history are kept.
+
+## 🎛️ Dashboard card
+
+<p align="center"><img src="docs/panel.png" alt="Card with the alarm, floor plan, partitions and sensors" width="720"></p>
+
+Edit a dashboard, choose **Add card** and look for **Bentel Absoluta**, or use:
+
+```yaml
+type: custom:bentel-absoluta-card
+```
+
+To set up the plan, press **Add your floor plan → Add images**, choose one image per floor, then tap each sensor and its place. The plan stays in your Home Assistant and only signed-in users can see it.
+
+## 💡 Good to know
+
+- The panel accepts **one connection at a time**. While the live view is on, the mobile app cannot connect.
+- Without the live view, zones are read every 10 minutes (2 at least), so a brief detection is not shown. Alarms do arrive, every 30 seconds.
+- "No delay" appears as **Night** in Home Assistant's standard alarm card.
+- Without a code, anyone with access to your Home Assistant can disarm the alarm. The code does not protect zone bypass.
+- Tamper, low battery and mains loss are not told apart yet: only the number of warnings.
+- Diagnostics leave out the PIN, code, serial and name, but **include your zone names**. Check the file before sharing it.
+
+## 🙏 Credits
+
+Based on the work of **[CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta)**, who worked out how to talk to the panel and created the original integration.
+
+[GPL-3.0](LICENSE) licence. Bentel and Absoluta are trademarks of their owners.

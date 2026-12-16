@@ -1,0 +1,29 @@
+# Historial de cambios
+
+## 0.2.0 · 16/12/2026
+
+Primera versión de este repositorio, a partir de la 0.1.1 de [CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta).
+
+**Seguridad**
+
+- **Corregido:** con la alarma armada, podía mostrar «desarmada» y sin zonas si el equipo llevaba menos de 10 minutos encendido o si la app del móvil estaba usando la central. Ahora espera a leerla de verdad.
+- **Corregido:** al activar un modo podía desactivarse si alguien lo había cambiado antes desde la app.
+- **Nuevo:** código opcional para desarmar y, si quieres, también para armar.
+- **Corregido:** el archivo de diagnóstico ya no incluye el número de serie, el nombre ni el código.
+
+**Funcionamiento**
+
+- **Corregido:** el estado cambia en cuanto la central confirma la orden, sin esperar a la siguiente consulta.
+- **Corregido:** perder la confirmación de una orden ya enviada no da error: se vuelve a leer la central.
+- **Nuevo:** mensajes de error claros cuando la central está ocupada o rechaza el PIN.
+
+**Panel y funciones nuevas**
+
+- **Nuevo:** tarjeta con la alarma, las particiones, los modos, los sensores y los últimos avisos.
+- **Nuevo:** plano de la casa con los sensores y el teclado, que se encienden al detectar.
+- **Nuevo:** «Ver en directo», para que los sensores cambien al momento durante 10 minutos.
+- **Nuevo:** botón para leer la central, y sensores de zonas abiertas y de última lectura.
+- **Nuevo:** entidad de avisos (armada, desarmada, alarma) y dos automatizaciones listas para importar.
+- **Nuevo:** traducción al español, icono y logo propios.
+
+Necesita Home Assistant 2026.10 o posterior.

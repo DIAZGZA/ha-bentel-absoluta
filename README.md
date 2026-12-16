@@ -1,93 +1,152 @@
 <p align="center">
-  <img src="brands/bentel_absoluta/logo.png" alt="Bentel Absoluta" width="320">
+  <img src="custom_components/bentel_absoluta/brand/logo@2x.png" alt="Ha-Bentel for Home Assistant" width="520">
 </p>
 
-# Bentel Absoluta for Home Assistant
+<h1 align="center">🛡️ Alarma Bentel Absoluta</h1>
 
-A Home Assistant custom integration for the **Bentel Absoluta** alarm
-system.
+<p align="center">
+  Controla tu alarma Bentel Absoluta desde Home Assistant<br>
+  y mira en el plano de tu casa qué sensor está detectando.
+</p>
 
-This is an **unofficial integration**. It is not
-affiliated with, endorsed by, or supported by Bentel.
+<p align="center">
+  <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white" alt="HACS"></a>
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcustom_components%2Fbentel_absoluta%2Fmanifest.json&query=%24.version&label=versi%C3%B3n&logo=homeassistant&logoColor=white&color=0b7fdc" alt="versión"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-ff8c0f" alt="licencia: GPL-3.0"></a>
+</p>
 
-## Features
+<p align="center">
+  <b>🇪🇸 Español</b> · <a href="README.en.md">🇬🇧 English</a>
+</p>
 
-- **Alarm control**: a global arm/disarm control for the whole panel, plus
-  one full 4-mode control per partition (Disarm / Stay / Away / No Delay).
-- **Zones**: open/closed state and alarm-triggered state per zone, plus a
-  bypass switch for zones that support it.
-- **Insertion-mode groups**: the panel's own configurable arming groups,
-  exposed as switches.
-- **Diagnostics**: installer remote-access status, a top-level
-  alarm-active flag, a per-partition "not ready to arm" flag, and a raw
-  warning count.
+<p align="center">
+  <a href="#-instalación-rápida">Instalación</a> · <a href="#-el-panel">El panel</a> · <a href="#-el-plano-de-tu-casa">El plano</a> · <a href="#-automatizaciones">Automatizaciones</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos">Créditos</a>
+</p>
 
-## How it connects
+---
 
-Same as the mobile app: a panel **serial number** and **PIN** — there's no
-separate account/login. The integration polls a session-independent
-notification endpoint for near-real-time updates, and only opens a real
-session on the panel briefly when you actually issue a command or when a
-periodic full-status refresh is due — never held open continuously, so it
-won't lock the mobile app out of the panel.
+> [!IMPORTANT]
+> Integración **no oficial**, sin relación con Bentel. Úsala como complemento: la sirena, el teclado y la app de tu central siguen siendo lo principal.
 
-## Installation
+## ✨ Qué hace
 
-### HACS (custom repository)
+| | |
+|---|---|
+| 🛡️ **Alarma** | Arma y desarma toda la casa o cada partición: total, parcial o sin retardo |
+| 🚪 **Sensores** | Estado de cada zona, zonas en alarma y exclusión de zonas |
+| 🗺️ **Plano** | Los sensores y el teclado sobre el plano de tu casa, que se encienden al detectar |
+| 📡 **En directo** | Cambios al momento durante 10 minutos, cuando lo necesites |
+| 🔔 **Avisos** | Historial de la central y automatizaciones para el móvil |
+| 🔢 **Código opcional** | Para desarmar y, si quieres, también para armar |
 
-Until this integration has its own dedicated repository, add it in HACS
-as a custom repository pointing at this repo, with `ha-bentel-absoluta`
-as the integration's directory.
+## 🚀 Instalación rápida
 
-### Manual
+Necesitas [HACS](https://hacs.xyz) y Home Assistant 2026.10 o posterior.
 
-Copy `custom_components/bentel_absoluta/` into your Home Assistant
-config's `custom_components/` directory, then restart Home Assistant.
+**1.** Pulsa el botón, descarga la integración y **reinicia Home Assistant**.
 
-### About the icon
+[![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration)
 
-The icon is the real Bentel Absoluta app's own brand mark, used here to
-identify which product this integration talks to (not to imply any
-official relationship — see the disclaimer above).
+**2.** Cierra la app de Bentel en el móvil y pulsa este otro. Te pedirá un nombre, el **número de serie** de la central y el **PIN**: los mismos datos que usa la app.
 
-Home Assistant doesn't read an integration's icon from inside
-`custom_components/` — it looks it up from the community-maintained
-[home-assistant/brands](https://github.com/home-assistant/brands)
-repository. The `brands/bentel_absoluta/` folder in this repo holds
-`icon.png`/`icon@2x.png`/`logo.png`/`logo@2x.png` already sized and named
-to match that repo's expected layout for a custom integration, ready to
-submit there as a PR under `custom_integrations/bentel_absoluta/`. Until
-that's merged, Home Assistant will show a generic placeholder icon for
-this integration — that's expected, not a bug.
+[![Añadir la integración](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bentel_absoluta)
 
-## Configuration
+<details>
+<summary><b>Si el botón no funciona: añadir el repositorio a mano en HACS</b></summary>
 
-Configuration is done entirely through the UI (Settings → Devices &
-Services → Add Integration → Bentel Absoluta):
+1. En HACS, abre el menú **⋮ → Repositorios personalizados**.
+2. Pega esta dirección y elige el tipo **Integración**:
+   ```
+   https://github.com/DIAZGZA/ha-bentel-absoluta
+   ```
+3. Busca **Bentel Absoluta**, descárgala y reinicia Home Assistant.
 
-- **Name** — whatever you want to call this panel in Home Assistant.
-- **Panel serial**
-- **PIN**
+</details>
 
-No YAML configuration is supported or needed.
+<details>
+<summary><b>Si ya usabas la versión de CodeEcho-dev</b></summary>
 
-## Known limitations (v1)
+1. En HACS, abre **Bentel Absoluta → ⋮ → Eliminar**. No borres la integración en *Ajustes → Dispositivos y servicios*.
+2. Instala esta con el botón de arriba y reinicia.
 
-- **Tamper, low-battery, and mains-loss conditions are not yet exposed**
-  as sensors — the underlying fields for these aren't confirmed against a
-  real occurrence yet. Alarm-triggered *is* fully supported. Planned for a
-  future release once confirmed.
-- **"No Delay" arming is mapped onto Home Assistant's "Night" arm
-  mode.** This is a naming compromise, not a semantic claim — Bentel's
-  "No Delay" mode actually means "Away, but arm immediately instead of
-  waiting out the configured exit delay," not anything night-specific.
-  Home Assistant's stock alarm card will label this button "Night"
-  regardless.
-- Output/PGM control (scenarios) is out of scope for v1.
+Se conservan la configuración, las entidades y su historial.
 
-## Support / issues
+</details>
 
-This integration talks to a private, undocumented cloud API. Behavior can vary by panel model, firmware,
-and configuration in ways this project hasn't seen yet. Please open an
-issue with as much detail as possible (and never include your real panel
-serial, PIN, or session tokens).
+## 🎛️ El panel
+
+<p align="center">
+  <img src="docs/panel.png" alt="Tarjeta con el estado de la alarma, el plano, las particiones y los sensores" width="720">
+</p>
+
+La tarjeta viene incluida y encuentra sola tus zonas y particiones:
+
+1. Abre un panel y pulsa **Editar → Añadir tarjeta**.
+2. Busca **Bentel Absoluta** y guarda.
+
+Para que ocupe toda la página, crea una vista de tipo **Panel (una sola tarjeta)** con este contenido:
+
+```yaml
+type: custom:bentel-absoluta-card
+```
+
+Antes de armar, te avisa si hay algo abierto.
+
+<details>
+<summary><b>Ver el panel en modo oscuro, con la alarma sonando</b></summary>
+<p align="center"><img src="docs/panel-oscuro.png" alt="La misma tarjeta en modo oscuro con una zona en alarma" width="720"></p>
+</details>
+
+## 🗺️ El plano de tu casa
+
+1. En la tarjeta, pulsa **Añadir el plano de la casa → Añadir imágenes** y elige una imagen por planta (PNG, JPG, WebP o SVG). El nombre del archivo será el de la planta.
+2. Toca un sensor o el **teclado** en la lista y después su sitio en el plano.
+3. Arrastra los que quieras mover y pulsa **Guardar**.
+
+| Color | Significado |
+|---|---|
+| ⚪ Blanco | En reposo o cerrado |
+| 🟠 Naranja, con destello | Detecta movimiento o está abierto |
+| 🔴 Rojo, con destello | En alarma |
+| Borde discontinuo | Excluido o sin datos |
+
+Al tocar el teclado del plano puedes armar o desarmar.
+
+🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
+
+## 🔔 Automatizaciones
+
+| | |
+|---|---|
+| **Aviso al móvil** cuando salta la alarma, se arma o se desarma | [![Importar](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbentel_absoluta%2Faviso_alarma.yaml) |
+| **Te has ido sin armar**: avisa y te dice qué está abierto | [![Importar](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbentel_absoluta%2Folvido_armar.yaml) |
+
+## ⚙️ Opciones
+
+En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**:
+
+| Opción | De serie |
+|---|---|
+| Cada cuánto se consultan los avisos (armado, desarmado, alarma) | 30 segundos |
+| Cada cuánto se leen todas las zonas | 10 minutos (mínimo, 2) |
+| Código para desarmar | Ninguno |
+
+Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la alarma. El código no protege la exclusión de zonas.
+
+## 💡 Qué debes saber
+
+- **La central solo admite una conexión.** Mientras usas **Ver en directo**, la app del móvil no puede conectarse. Se apaga solo a los 10 minutos.
+- **Sin el modo en directo, una detección breve no se ve en el plano**, porque las zonas se leen cada varios minutos. Las alarmas sí llegan con los avisos.
+- **«Sin retardo»** arma todo al instante, sin tiempo de salida. En la tarjeta estándar de Home Assistant aparece como **Noche**.
+- Todavía no se distinguen sabotaje, batería baja ni corte de luz: solo el número de averías.
+- Usa la nube de Bentel, que no es pública ni está documentada. Puede variar según la central.
+
+## 🆘 Ayuda
+
+Abre una [incidencia](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) con el archivo de diagnóstico. Se quitan el PIN, el código, el número de serie y el nombre, pero **sí aparecen los nombres de tus zonas**: revísalo antes de publicarlo.
+
+## 🙏 Créditos
+
+Parte del trabajo de **[CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta)**, que descifró la conexión con la central y creó la integración original.
+
+Licencia [GPL-3.0](LICENSE). Bentel y Absoluta son marcas de sus propietarios.

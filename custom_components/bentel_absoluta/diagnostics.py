@@ -1,27 +1,38 @@
-"""Diagnostics support - redacts the PIN and clientId before returning
-anything, since this integration handles a real secret (the panel PIN)
-plus a persistent clientId that should never be leaked.
+"""Diagnostics support - meant to be attached to public issues, so the PIN,
+the code, the clientId, the chosen name and the panel serial are removed.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
-from homeassistant.components.diagnostics import async_redact_data
+from homeassistant.components.diagnostics import REDACTED, async_redact_data
 from homeassistant.core import HomeAssistant
 
 from . import BentelAbsolutaConfigEntry
-from .const import CONF_CLIENT_ID, CONF_PIN
+from .const import CONF_CLIENT_ID, CONF_CODE, CONF_NAME, CONF_PIN, CONF_SERIAL
 
-TO_REDACT = {CONF_PIN, CONF_CLIENT_ID}
+TO_REDACT = {CONF_PIN, CONF_CLIENT_ID, CONF_SERIAL, CONF_NAME, CONF_CODE}
 
 
-async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> dict[str, Any]:
+def _without(value: Any, secret: str) -> Any:
+    """Remove `secret` from any text, wherever the panel may have put it."""
+    if isinstance(value, dict):
+        return {_without(k, secret): _without(v, secret) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_without(v, secret) for v in value]
+    return value.replace(secret, REDACTED) if isinstance(value, str) else value
+
+
+async def async_get_config_entry_diagnostics(
+    hass: HomeAssistant, entry: BentelAbsolutaConfigEntry
+) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     return {
         "entry_data": async_redact_data(dict(entry.data), TO_REDACT),
-        "entry_options": dict(entry.options),
-        "coordinator_data": coordinator.data,
+        "entry_options": async_redact_data(dict(entry.options), TO_REDACT),
+        "coordinator_data": _without(coordinator.data, entry.data[CONF_SERIAL]),
+        "last_read": coordinator.last_read.isoformat() if coordinator.last_read else None,
         "tier1_failures": coordinator.tier1_failures,
         "tier2_failures": coordinator.tier2_failures,
     }

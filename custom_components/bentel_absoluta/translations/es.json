@@ -1,0 +1,137 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Conecta tu central Bentel Absoluta",
+        "description": "Escribe el número de serie de la central y el PIN: los mismos datos que pide la app Absoluta. No hace falta ninguna cuenta.",
+        "data": {
+          "name": "Nombre",
+          "serial": "Número de serie de la central",
+          "pin": "PIN"
+        }
+      },
+      "reauth_confirm": {
+        "title": "Vuelve a escribir el PIN de Bentel Absoluta",
+        "description": "La central ha rechazado el PIN guardado. Puede que se haya cambiado en la propia central.",
+        "data": {
+          "pin": "PIN"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "No se ha podido conectar con la central. Si la app del móvil está abierta, ciérrala y vuelve a intentarlo en un momento.",
+      "invalid_auth": "La central ha rechazado el número de serie o el PIN.",
+      "unknown": "Error inesperado."
+    },
+    "abort": {
+      "already_configured": "Esta central ya está configurada.",
+      "reauth_successful": "El PIN se ha actualizado."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opciones de Bentel Absoluta",
+        "data": {
+          "sync_interval": "Cada cuánto se consultan los avisos",
+          "snapshot_interval": "Cada cuánto se lee el estado completo",
+          "code": "Código para desarmar (opcional)",
+          "code_arm_required": "Pedir el código también para armar"
+        },
+        "data_description": {
+          "snapshot_interval": "Cada cuánto se leen las zonas. Cada lectura ocupa un momento la única conexión de la central, así que un intervalo corto puede interrumpir la app del móvil.",
+          "code": "Lo eliges tú y solo se usa en Home Assistant. Es mejor no repetir el PIN de la central. Déjalo vacío para desarmar sin código."
+        }
+      }
+    },
+    "error": {
+      "snapshot_interval_too_low": "El intervalo de lectura completa es demasiado corto: podría interrumpir la conexión de la app del móvil."
+    }
+  },
+  "entity": {
+    "alarm_control_panel": {
+      "panel": {
+        "name": "Alarma"
+      },
+      "partition": {
+        "name": "Alarma"
+      }
+    },
+    "binary_sensor": {
+      "installer_remote_access": {
+        "name": "Acceso remoto del instalador"
+      },
+      "alarm_active": {
+        "name": "Alarma activa"
+      },
+      "not_ready": {
+        "name": "No preparada"
+      },
+      "zone_opening": {
+        "name": "Apertura"
+      },
+      "zone_alarm": {
+        "name": "Alarma"
+      }
+    },
+    "button": {
+      "read_now": {
+        "name": "Leer la central ahora"
+      }
+    },
+    "event": {
+      "panel_event": {
+        "name": "Avisos",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "armed": "Armada",
+              "disarmed": "Desarmada",
+              "alarm": "Alarma",
+              "other": "Otro"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "warning_count": {
+        "name": "Número de averías"
+      },
+      "open_zones": {
+        "name": "Zonas abiertas"
+      },
+      "last_read": {
+        "name": "Última lectura"
+      }
+    },
+    "switch": {
+      "bypass": {
+        "name": "Exclusión"
+      },
+      "live": {
+        "name": "Ver en directo"
+      }
+    }
+  },
+  "exceptions": {
+    "wrong_pin": {
+      "message": "La central ha rechazado el PIN guardado. Vuelve a escribirlo en la integración."
+    },
+    "panel_busy": {
+      "message": "La central está ocupada o no responde. Puede que la app del móvil esté abierta. Vuelve a intentarlo en un momento."
+    },
+    "read_failed": {
+      "message": "No se ha podido leer la central. Vuelve a intentarlo en un momento."
+    },
+    "command_failed": {
+      "message": "La central no ha confirmado que haya recibido la orden. Comprueba su estado antes de repetirla."
+    },
+    "wrong_code": {
+      "message": "El código no es correcto."
+    },
+    "code_needs_alarm_entity": {
+      "message": "Hay un código configurado: desarma desde la entidad de alarma, que puede pedirlo."
+    }
+  }
+}

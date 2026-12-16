@@ -1,0 +1,66 @@
+blueprint:
+  name: "Bentel Absoluta: te has ido sin armar"
+  description: Avisa al móvil si no queda nadie en casa y la alarma sigue desarmada. No arma nada por su cuenta.
+  domain: automation
+  source_url: https://github.com/DIAZGZA/ha-bentel-absoluta/blob/main/blueprints/automation/bentel_absoluta/olvido_armar.yaml
+  input:
+    alarma:
+      name: Alarma
+      selector:
+        entity:
+          filter:
+            - integration: bentel_absoluta
+              domain: alarm_control_panel
+    personas:
+      name: Personas de la casa
+      selector:
+        entity:
+          multiple: true
+          filter:
+            - domain: person
+    espera:
+      name: Cuánto esperar
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 120
+          unit_of_measurement: min
+    abiertas:
+      name: Sensor «Zonas abiertas»
+      description: Para decirte en el aviso qué se ha quedado abierto.
+      selector:
+        entity:
+          filter:
+            - integration: bentel_absoluta
+              domain: sensor
+    movil:
+      name: Móvil
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+mode: single
+variables:
+  personas: !input personas
+  abiertas: !input abiertas
+triggers:
+  - trigger: state
+    entity_id: !input personas
+    from: home
+    for:
+      minutes: !input espera
+conditions:
+  - "{{ personas | select('is_state', 'home') | list | count == 0 }}"
+  - condition: state
+    entity_id: !input alarma
+    state: disarmed
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input movil
+    title: La alarma está desarmada
+    message: >-
+      No queda nadie en casa.
+      {% set zonas = state_attr(abiertas, 'zones') or [] %}
+      {{ 'Abierto: ' ~ zonas | join(', ') ~ '.' if zonas else 'Todo está cerrado.' }}

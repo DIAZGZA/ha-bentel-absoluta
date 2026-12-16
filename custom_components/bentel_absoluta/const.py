@@ -10,6 +10,10 @@ CONF_SERIAL = "serial"
 CONF_PIN = "pin"
 CONF_CLIENT_ID = "client_id"
 
+# Optional Home Assistant code, unrelated to the panel PIN.
+CONF_CODE = "code"
+CONF_CODE_ARM = "code_arm_required"
+
 # ---- Options keys / defaults ----
 # Tier 1 has no session-contention risk so no floor is enforced; Tier 2
 # opens a real session on the panel, so a floor protects against
@@ -37,6 +41,9 @@ BURST_TIMEOUT = 10  # seconds
 # one within this window is NOT an error - the command already succeeded
 # per the API's fire-and-forget contract (see "Command failure semantics").
 COMMAND_CONFIRM_TIMEOUT = 5  # seconds
+# After the first confirming diff, how long to keep listening for the rest
+# (a global arm changes both the main and the status pages).
+COMMAND_SETTLE_TIME = 1  # seconds
 # Defensive hard ceiling on total session lifetime, independent of the
 # per-step timeouts above, so a bug in those can never turn into holding
 # the exclusive session lock indefinitely. Real observed session
@@ -48,6 +55,12 @@ SESSION_CEILING_COMMAND = 15  # seconds
 # serial or a transiently-unreachable real panel, e.g. right after
 # another client's session was evicted.
 UNREACHABLE_RETRY_DELAY = 3  # seconds
+
+# Live view: one session kept open so zones change on screen as they happen.
+# It takes the panel's only connection, hence the automatic end.
+LIVE_DURATION = 600  # seconds
+LIVE_RETRY_DELAY = 3  # seconds
+LIVE_MAX_FAILURES = 5
 
 # ---- Consecutive-failure thresholds before the coordinator raises
 # UpdateFailed ----

@@ -1,0 +1,38 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "installer_remote_access": {
+        "default": "mdi:account-wrench"
+      }
+    },
+    "button": {
+      "read_now": {
+        "default": "mdi:refresh"
+      }
+    },
+    "event": {
+      "panel_event": {
+        "default": "mdi:bell-ring-outline"
+      }
+    },
+    "sensor": {
+      "open_zones": {
+        "default": "mdi:door-open"
+      },
+      "warning_count": {
+        "default": "mdi:alert-outline"
+      }
+    },
+    "switch": {
+      "bypass": {
+        "default": "mdi:shield-off-outline"
+      },
+      "group": {
+        "default": "mdi:shield-home"
+      },
+      "live": {
+        "default": "mdi:access-point"
+      }
+    }
+  }
+}

@@ -31,16 +31,20 @@ def panel_device_info(serial: str, name: str) -> DeviceInfo:
     )
 
 
-def partition_device_info(serial: str, partition_id: int, label: str) -> DeviceInfo:
+def partition_device_info(
+    coordinator: BentelAbsolutaCoordinator, serial: str, partition_id: int, label: str
+) -> DeviceInfo:
     """One device per partition, parented to the panel device."""
     return DeviceInfo(
         identifiers={(DOMAIN, f"{serial}:partition:{partition_id}")},
         name=label,
-        via_device=(DOMAIN, serial),
+        via_device_id=coordinator.panel_device_id,
     )
 
 
-def zone_device_info(serial: str, zone_id: int, label: str) -> DeviceInfo:
+def zone_device_info(
+    coordinator: BentelAbsolutaCoordinator, serial: str, zone_id: int, label: str
+) -> DeviceInfo:
     """One device per unique zoneId, parented directly to the panel (not
     to a partition) - a zoneId can appear in more than one partition's
     zones[] entry (a shared fire zone repeats in every partition), so a
@@ -49,7 +53,7 @@ def zone_device_info(serial: str, zone_id: int, label: str) -> DeviceInfo:
     return DeviceInfo(
         identifiers={(DOMAIN, f"{serial}:zone:{zone_id}")},
         name=label,
-        via_device=(DOMAIN, serial),
+        via_device_id=coordinator.panel_device_id,
     )
 
 

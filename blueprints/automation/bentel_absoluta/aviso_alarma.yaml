@@ -1,0 +1,52 @@
+blueprint:
+  name: "Bentel Absoluta: aviso al móvil"
+  description: Envía un aviso al móvil cuando salta la alarma y, si quieres, también al armar y desarmar.
+  domain: automation
+  source_url: https://github.com/DIAZGZA/ha-bentel-absoluta/blob/main/blueprints/automation/bentel_absoluta/aviso_alarma.yaml
+  input:
+    avisos:
+      name: Avisos de la central
+      description: La entidad «Avisos» de tu central.
+      selector:
+        entity:
+          filter:
+            - integration: bentel_absoluta
+              domain: event
+    movil:
+      name: Móvil
+      selector:
+        device:
+          filter:
+            - integration: mobile_app
+    tipos:
+      name: Qué avisos enviar
+      default: [alarm]
+      selector:
+        select:
+          multiple: true
+          options:
+            - label: Alarma
+              value: alarm
+            - label: Armada
+              value: armed
+            - label: Desarmada
+              value: disarmed
+            - label: Otros
+              value: other
+mode: queued
+variables:
+  tipos: !input tipos
+triggers:
+  - trigger: state
+    entity_id: !input avisos
+    not_from: [unavailable]
+    not_to: [unavailable, unknown]
+conditions:
+  - "{{ trigger.from_state is not none and trigger.to_state.state != trigger.from_state.state }}"
+  - "{{ trigger.to_state.attributes.event_type in tipos }}"
+actions:
+  - domain: mobile_app
+    type: notify
+    device_id: !input movil
+    title: "{{ {'alarm': '🚨 Alarma', 'armed': 'Alarma armada', 'disarmed': 'Alarma desarmada'}.get(trigger.to_state.attributes.event_type, 'Aviso de la alarma') }}"
+    message: "{{ [trigger.to_state.attributes.text, trigger.to_state.attributes.partition, trigger.to_state.attributes.who] | select('string') | unique | join(' · ') or 'Aviso de la central' }}"

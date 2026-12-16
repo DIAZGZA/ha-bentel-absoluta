@@ -30,14 +30,18 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from datetime import timedelta
-from typing import Any, Awaitable, Callable
+from collections.abc import Awaitable, Callable
+from datetime import datetime, timedelta
+from typing import Any
 
+from aiohttp import ClientError
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util import dt as dt_util
 
 from .api import (
     BentelAbsolutaApiClient,
@@ -50,6 +54,8 @@ from .const import (
     ARMING_AWAY,
     ARMING_DISARM,
     ARMING_STAY,
+    COMMAND_CONFIRM_TIMEOUT,
+    COMMAND_SETTLE_TIME,
     CONF_PIN,
     CONF_SERIAL,
     CONF_SNAPSHOT_INTERVAL,
@@ -57,6 +63,9 @@ from .const import (
     DEFAULT_SNAPSHOT_INTERVAL,
     DEFAULT_SYNC_INTERVAL,
     DOMAIN,
+    LIVE_DURATION,
+    LIVE_MAX_FAILURES,
+    LIVE_RETRY_DELAY,
     PARTIAL_ARM_TEXT_MARKERS,
     SESSION_CEILING_COMMAND,
     SESSION_CEILING_SNAPSHOT,
@@ -74,6 +83,31 @@ _EVENT_ALARM = 0
 _LOGGER = logging.getLogger(__name__)
 
 _REQUIRED_PAGES = {"main", "settings", "status", "scenario"}
+_STORE_VERSION = 1
+_RECENT_EVENTS = 20
+
+# Returns False if there was nothing to send.
+type Command = Callable[[BentelAbsolutaApiClient, str], Awaitable[bool | None]]
+
+
+def event_kind(event_type: Any) -> str:
+    """Our own name for a `notification/synchronize` eventType."""
+    if event_type == _EVENT_ARMED:
+        return "armed"
+    if event_type in (_EVENT_DISARMED_A, _EVENT_DISARMED_B):
+        return "disarmed"
+    return "alarm" if event_type == _EVENT_ALARM else "other"
+
+
+def describe_event(notification: dict[str, Any]) -> dict[str, Any]:
+    """The readable part of a notification."""
+    return {
+        "kind": event_kind(notification.get("eventType")),
+        "text": notification.get("text") or notification.get("eventTypeText"),
+        "partition": (notification.get("partitionText") or "").strip("() ") or None,
+        "who": (notification.get("whoText") or "").strip() or None,
+        "time": notification.get("eventTime"),
+    }
 
 
 def _is_partial_arm_text(event_type_text: str) -> bool:
@@ -83,7 +117,11 @@ def _is_partial_arm_text(event_type_text: str) -> bool:
     language."""
     lowered = event_type_text.lower()
     return any(marker in lowered for marker in PARTIAL_ARM_TEXT_MARKERS)
-_STORE_VERSION = 1
+
+
+def sync_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Remembers the last notification already seen."""
+    return Store(hass, _STORE_VERSION, f"{DOMAIN}_{entry_id}_sync")
 
 
 class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -107,8 +145,15 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._session_lock = asyncio.Lock()
         self._tier1_failures = 0
         self._tier2_failures = 0
-        self._last_tier2_time: float = 0.0
-        self._store: Store[dict[str, Any]] = Store(hass, _STORE_VERSION, f"{DOMAIN}_{entry.entry_id}_sync")
+        # None = a full read is pending. Never 0.0: time.monotonic() counts
+        # from the machine's boot, so 0.0 looks recent on a fresh boot.
+        self._last_tier2_time: float | None = None
+        self.last_read: datetime | None = None
+        self.panel_device_id: str | None = None
+        self._live_until: float | None = None
+        self._live_task: asyncio.Task[None] | None = None
+        self.recent_events: list[dict[str, Any]] = []
+        self._store = sync_store(hass, entry.entry_id)
         self._last_synchronize_id = 0
         self._synchronize_baseline_set = False
 
@@ -119,6 +164,11 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "scenario": {},
             "alarm": {},
         }
+
+    @property
+    def event_signal(self) -> str:
+        """Dispatcher signal with each new panel notification."""
+        return f"{DOMAIN}_{self.entry.entry_id}_event"
 
     @property
     def tier1_failures(self) -> int:
@@ -161,24 +211,35 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def _merge_page(self, page_name: str | None, page_data: dict[str, Any]) -> None:
         if not page_name:
             return
-        self.data.setdefault(page_name, {})
-        self.data[page_name].update(page_data)
+        page = self.data.setdefault(page_name, {})
+        old, new = page.get("zones"), page_data.get("zones")
+        if old and new and len(old) == len(new):
+            # A diff may carry only the fields that changed in each group.
+            page_data = {
+                **page_data,
+                "zones": [{**a, **b} for a, b in zip(old, new, strict=True)],
+            }
+        page.update(page_data)
 
     async def _async_update_data(self) -> dict[str, Any]:
         new_event_seen = await self._poll_tier1()
 
-        elapsed = time.monotonic() - self._last_tier2_time
-        due = elapsed >= self.snapshot_interval
-        _LOGGER.debug(
-            "Update cycle: new_event_seen=%s tier2_elapsed=%.0fs/%ss due=%s",
-            new_event_seen,
-            elapsed,
-            self.snapshot_interval,
-            due,
-        )
-        if due or new_event_seen:
-            _LOGGER.debug("Running Tier 2 refresh (due=%s, new_event_seen=%s)", due, new_event_seen)
+        if new_event_seen:
+            # Stays pending until a read succeeds, even if this one fails.
+            self._last_tier2_time = None
+        if self.live_connected:
+            # The open session already delivers every change.
+            pass
+        elif (
+            self._last_tier2_time is None
+            or time.monotonic() - self._last_tier2_time >= self.snapshot_interval
+        ):
             await self._run_tier2()
+
+        if self.last_read is None:
+            # Nothing is known about the panel yet. Failing here makes Home
+            # Assistant retry the setup instead of showing a made-up state.
+            raise UpdateFailed("The panel could not be read yet")
 
         if self._tier1_failures >= TIER1_FAILURE_THRESHOLD or self._tier2_failures >= TIER2_FAILURE_THRESHOLD:
             raise UpdateFailed(
@@ -201,6 +262,9 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             _LOGGER.info("Tier 1 poll recovered after %s consecutive failures", self._tier1_failures)
         self._tier1_failures = 0
         _LOGGER.debug("Tier 1 poll: %d notification(s) in backlog", len(notifications))
+
+        newest = sorted(notifications, key=lambda n: n.get("id", 0), reverse=True)
+        self.recent_events = [describe_event(n) for n in newest[:_RECENT_EVENTS]]
 
         if not self._synchronize_baseline_set:
             # First-ever poll for this config entry: `synchronize` is a
@@ -233,7 +297,11 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     "event_time": notification.get("eventTime"),
                 },
             )
-            self._apply_fast_path(notification)
+            async_dispatcher_send(
+                self.hass, self.event_signal, describe_event(notification)
+            )
+            if not self.live_connected:
+                self._apply_fast_path(notification)
         self._last_synchronize_id = new_ids[-1]["id"]
         await self._store.async_save({"last_id": self._last_synchronize_id})
         return True
@@ -319,78 +387,206 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
         if self._tier2_failures:
             _LOGGER.info("Tier 2 refresh recovered after %s consecutive failures", self._tier2_failures)
-        self._tier2_failures = 0
-        self._last_tier2_time = time.monotonic()
+        self._mark_read()
         _LOGGER.debug("Tier 2 refresh completed successfully")
 
-    async def async_run_command(self, action: Callable[[BentelAbsolutaApiClient, str], Awaitable[None]]) -> None:
-        """Open a session, run `action` (an arm/disarm/bypass PUT), wait
-        (best-effort) for its confirming diff, then close. Raises the
-        underlying BentelAbsolutaError subclasses directly - callers
-        (platform entities) translate these into HomeAssistantError /
-        reauth."""
-        _LOGGER.debug("Running command via a new session")
-        await self._run_session(action=action, ceiling=SESSION_CEILING_COMMAND)
+    def _mark_read(self) -> None:
+        self._tier2_failures = 0
         self._last_tier2_time = time.monotonic()
-        _LOGGER.debug("Command completed successfully")
+        self.last_read = dt_util.utcnow()
+
+    async def async_run_command(self, action: Command) -> None:
+        """Open a session, run `action` (an arm/disarm/bypass PUT), wait
+        (best-effort) for its confirming diff, then close and publish the
+        new state."""
+        await self._async_user_session(action, SESSION_CEILING_COMMAND)
+
+    async def async_read_now(self) -> None:
+        """Full read requested by the user."""
+        await self._async_user_session(None, SESSION_CEILING_SNAPSHOT)
+
+    async def _async_user_session(self, action: Command | None, ceiling: float) -> None:
+        """Run a session on behalf of the user, with readable errors."""
+        # The panel takes one session at a time: the live one steps aside.
+        await self._async_cancel_live_task()
+        try:
+            await self._async_user_session_alone(action, ceiling)
+        finally:
+            self._ensure_live()
+
+    async def _async_user_session_alone(self, action: Command | None, ceiling: float) -> None:
+        try:
+            confirmed = await self._run_session(action, ceiling)
+        except BentelAbsolutaError as err:
+            # A command may have arrived even if its answer got lost.
+            self._last_tier2_time = None
+            if isinstance(err, BentelAbsolutaAuthError):
+                self.entry.async_start_reauth(self.hass)
+                key = "wrong_pin"
+            elif isinstance(err, BentelAbsolutaBusyError):
+                key = "panel_busy"
+            else:
+                key = "read_failed" if action is None else "command_failed"
+            raise HomeAssistantError(translation_domain=DOMAIN, translation_key=key) from err
+
+        self._mark_read()
+        if not confirmed:
+            # Sent, but the new state has not been seen: read it again.
+            self._last_tier2_time = None
+            await self.async_request_refresh()
+            return
+        self.async_set_updated_data(self.data)
+
+    # ---- live view ----
+
+    @property
+    def live(self) -> bool:
+        """Whether the live view is on."""
+        return self._live_until is not None
+
+    @property
+    def live_connected(self) -> bool:
+        return self._live_task is not None and not self._live_task.done()
+
+    async def async_start_live(self) -> None:
+        """Follow the panel in real time for LIVE_DURATION seconds."""
+        self._live_until = time.monotonic() + LIVE_DURATION
+        await self._async_cancel_live_task()
+        self._ensure_live()
+        self.async_update_listeners()
+
+    async def async_stop_live(self) -> None:
+        self._live_until = None
+        await self._async_cancel_live_task()
+        self.async_update_listeners()
+
+    def _ensure_live(self) -> None:
+        if self.live and not self.live_connected:
+            self._live_task = self.entry.async_create_background_task(
+                self.hass, self._async_live(), f"{DOMAIN} live view"
+            )
+
+    async def _async_cancel_live_task(self) -> None:
+        task, self._live_task = self._live_task, None
+        if task and not task.done():
+            task.cancel()
+            await asyncio.wait([task])
+
+    async def _async_live(self) -> None:
+        try:
+            await self._async_live_sessions()
+        except Exception:
+            _LOGGER.exception("The live view stopped unexpectedly")
+        # Never keep saying "live" once nobody is listening to the panel.
+        self._live_until = None
+        self._live_task = None
+        self.async_update_listeners()
+
+    async def _async_live_sessions(self) -> None:
+        failures = 0
+        while self._live_until is not None and time.monotonic() < self._live_until:
+            before = self.last_read
+            try:
+                await self._run_session(live=True)
+            except BentelAbsolutaAuthError:
+                self.entry.async_start_reauth(self.hass)
+                break
+            except BentelAbsolutaError as err:
+                # The server drops long sessions by itself: just reconnect.
+                failures = 1 if self.last_read != before else failures + 1
+                _LOGGER.debug("Live session ended (%s in a row): %s", failures, err)
+                if failures >= LIVE_MAX_FAILURES:
+                    break
+                await asyncio.sleep(LIVE_RETRY_DELAY)
+
+    async def _async_follow(self, session_id: str, tracking_id: str, cache_date: str) -> None:
+        """Publish every change until the live view ends."""
+        self._mark_read()
+        self.async_set_updated_data(self.data)
+        while True:
+            events, tracking_id, cache_date = await self.api.poll(
+                session_id, tracking_id, cache_date
+            )
+            for event in events:
+                self._merge_page(event.page_name, event.page_data)
+            if events:
+                self._mark_read()
+                self.async_set_updated_data(self.data)
 
     async def _run_session(
         self,
-        action: Callable[[BentelAbsolutaApiClient, str], Awaitable[None]] | None = None,
+        action: Command | None = None,
         ceiling: float = SESSION_CEILING_SNAPSHOT,
-    ) -> None:
+        live: bool = False,
+    ) -> bool:
         """The shared session lifecycle: open -> credentials -> wait for
         the initial burst (watching for a wrongPin deviceError first) ->
         optional command + best-effort confirm -> close. Wrapped in a
         lock so this integration never contends with *itself*, and in a
         hard ceiling independent of the per-step timeouts, so a bug in
         those can never turn into holding the exclusive session lock
-        indefinitely."""
-        if self._session_lock.locked():
-            _LOGGER.debug("Session lock is held - waiting for the in-progress session to finish")
+        indefinitely.
+
+        Returns False if a command was sent but its result was not seen."""
+        sent = False
+        confirmed = False
+        following = False
         async with self._session_lock:
-            async with asyncio.timeout(ceiling):
-                session_id = await self.api.create_session(self.serial)
-                _LOGGER.debug("Session created: %s", session_id)
-                try:
-                    await self.api.submit_credentials(session_id, self.pin)
-                    _LOGGER.debug("Credentials submitted, waiting for initial page burst")
+            try:
+                async with asyncio.timeout(ceiling) as limit:
+                    session_id = await self.api.create_session(self.serial)
+                    try:
+                        await self.api.submit_credentials(session_id, self.pin)
 
-                    tracking_id, cache_date = "0", "0"
-                    seen_pages: set[str] = set()
-                    while not _REQUIRED_PAGES.issubset(seen_pages):
-                        events, tracking_id, cache_date = await self.api.poll(session_id, tracking_id, cache_date)
-                        for event in events:
-                            self._merge_page(event.page_name, event.page_data)
-                            if event.page_name:
-                                seen_pages.add(event.page_name)
-                    _LOGGER.debug("Initial page burst complete: %s", seen_pages)
+                        tracking_id, cache_date = "0", "0"
+                        seen_pages: set[str] = set()
+                        while not _REQUIRED_PAGES.issubset(seen_pages):
+                            events, tracking_id, cache_date = await self.api.poll(
+                                session_id, tracking_id, cache_date
+                            )
+                            for event in events:
+                                self._merge_page(event.page_name, event.page_data)
+                                if event.page_name:
+                                    seen_pages.add(event.page_name)
+                        _LOGGER.debug("Initial page burst complete: %s", seen_pages)
 
-                    # Safe to call every session, not just the first ever -
-                    # no observed downside once past the initial burst.
-                    # Simpler than tracking a persisted "already called
-                    # once" flag.
-                    await self.api.put_settings_notifications(session_id)
+                        # Safe to call every session, not just the first ever -
+                        # no observed downside once past the initial burst.
+                        await self.api.put_settings_notifications(session_id)
 
-                    if action is not None:
-                        _LOGGER.debug("Issuing command")
-                        await action(self.api, session_id)
-                        try:
-                            async with asyncio.timeout(5):
+                        if live and self._live_until is not None:
+                            left = self._live_until - time.monotonic()
+                            limit.reschedule(asyncio.get_running_loop().time() + max(left, 0))
+                            following = True
+                            await self._async_follow(session_id, tracking_id, cache_date)
+
+                        if action is None or await action(self.api, session_id) is False:
+                            return True
+                        sent = True
+                        async with asyncio.timeout(COMMAND_CONFIRM_TIMEOUT) as window:
+                            while True:
                                 events, tracking_id, cache_date = await self.api.poll(
                                     session_id, tracking_id, cache_date
                                 )
                                 for event in events:
                                     self._merge_page(event.page_name, event.page_data)
-                                _LOGGER.debug("Command confirmed: %s", [e.page_name for e in events])
-                        except TimeoutError:
-                            # Not an error - the command already succeeded
-                            # (fire-and-forget by design). The next Tier 2
-                            # refresh corrects any optimistic state.
-                            _LOGGER.debug(
-                                "No confirming diff within the timeout - not an error, "
-                                "the command already succeeded (fire-and-forget by design)"
-                            )
-                finally:
-                    _LOGGER.debug("Closing session: %s", session_id)
-                    await self.api.delete_session(session_id)
+                                if events and not confirmed:
+                                    confirmed = True
+                                    window.reschedule(
+                                        asyncio.get_running_loop().time() + COMMAND_SETTLE_TIME
+                                    )
+                    finally:
+                        await self.api.delete_session(session_id)
+            except (TimeoutError, ClientError, ValueError, KeyError, BentelAbsolutaError) as err:
+                # Once the panel accepts a command it is fire-and-forget: not
+                # seeing the confirmation is not a failure of the command.
+                if sent:
+                    _LOGGER.debug("Command sent, confirmed=%s (%r)", confirmed, err)
+                    return confirmed
+                if isinstance(err, BentelAbsolutaError):
+                    raise
+                if following and limit.expired():
+                    return True
+                # A dropped connection or an answer that makes no sense.
+                raise BentelAbsolutaConnectionError(repr(err)) from err
+        return confirmed

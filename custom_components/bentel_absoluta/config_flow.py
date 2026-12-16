@@ -16,11 +16,18 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlow
+from aiohttp import ClientError
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
     TextSelector,
@@ -33,11 +40,12 @@ from .api import (
     BentelAbsolutaAuthError,
     BentelAbsolutaBusyError,
     BentelAbsolutaConnectionError,
-    BentelAbsolutaError,
     generate_client_id,
 )
 from .const import (
     CONF_CLIENT_ID,
+    CONF_CODE,
+    CONF_CODE_ARM,
     CONF_NAME,
     CONF_PIN,
     CONF_SERIAL,
@@ -47,6 +55,7 @@ from .const import (
     DEFAULT_SYNC_INTERVAL,
     DOMAIN,
     MIN_SNAPSHOT_INTERVAL,
+    SESSION_CEILING_SNAPSHOT,
     UNREACHABLE_RETRY_DELAY,
 )
 
@@ -106,21 +115,22 @@ async def _bootstrap(hass: HomeAssistant, serial: str, pin: str, client_id: str)
 
     assert session_id is not None
     try:
-        await api.submit_credentials(session_id, pin)
+        async with asyncio.timeout(SESSION_CEILING_SNAPSHOT):
+            await api.submit_credentials(session_id, pin)
 
-        tracking_id, cache_date = "0", "0"
-        seen_pages: set[str] = set()
-        while not _REQUIRED_PAGES.issubset(seen_pages):
-            events, tracking_id, cache_date = await api.poll(session_id, tracking_id, cache_date)
-            for event in events:
-                if event.page_name:
-                    seen_pages.add(event.page_name)
+            tracking_id, cache_date = "0", "0"
+            seen_pages: set[str] = set()
+            while not _REQUIRED_PAGES.issubset(seen_pages):
+                events, tracking_id, cache_date = await api.poll(session_id, tracking_id, cache_date)
+                for event in events:
+                    if event.page_name:
+                        seen_pages.add(event.page_name)
 
-        await api.put_settings_notifications(session_id)
-        await api.register_push_panels([serial])
+            await api.put_settings_notifications(session_id)
+            await api.register_push_panels([serial])
     except BentelAbsolutaAuthError as err:
         raise InvalidAuth from err
-    except BentelAbsolutaConnectionError as err:
+    except (BentelAbsolutaConnectionError, ClientError, TimeoutError) as err:
         raise CannotConnect from err
     finally:
         await api.delete_session(session_id)
@@ -130,9 +140,6 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
     """Handle a config flow for Bentel Absoluta."""
 
     VERSION = 1
-
-    def __init__(self) -> None:
-        self._reauth_entry: ConfigEntry | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -164,19 +171,18 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
         return self.async_show_form(step_id="user", data_schema=_USER_SCHEMA, errors=errors)
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
-        self._reauth_entry = self.hass.config_entries.async_get_entry(self.context["entry_id"])
         return await self.async_step_reauth_confirm()
 
     async def async_step_reauth_confirm(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
-        assert self._reauth_entry is not None
+        entry = self._get_reauth_entry()
         if user_input is not None:
             try:
                 await _bootstrap(
                     self.hass,
-                    self._reauth_entry.data[CONF_SERIAL],
+                    entry.data[CONF_SERIAL],
                     user_input[CONF_PIN],
-                    self._reauth_entry.data[CONF_CLIENT_ID],
+                    entry.data[CONF_CLIENT_ID],
                 )
             except CannotConnect:
                 errors["base"] = "cannot_connect"
@@ -186,12 +192,9 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
                 _LOGGER.exception("Unexpected exception during Bentel Absoluta reauth")
                 errors["base"] = "unknown"
             else:
-                self.hass.config_entries.async_update_entry(
-                    self._reauth_entry,
-                    data={**self._reauth_entry.data, CONF_PIN: user_input[CONF_PIN]},
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_PIN: user_input[CONF_PIN]}
                 )
-                await self.hass.config_entries.async_reload(self._reauth_entry.entry_id)
-                return self.async_abort(reason="reauth_successful")
 
         return self.async_show_form(step_id="reauth_confirm", data_schema=_REAUTH_SCHEMA, errors=errors)
 
@@ -200,8 +203,8 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
         return BentelAbsolutaOptionsFlow()
 
 
-class BentelAbsolutaOptionsFlow(OptionsFlow):
-    """Options: the two poll intervals from the coordinator's two-tier design."""
+class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
+    """Options: the two poll intervals and the optional code."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -221,6 +224,13 @@ class BentelAbsolutaOptionsFlow(OptionsFlow):
                 vol.Required(CONF_SNAPSHOT_INTERVAL, default=current_snapshot): NumberSelector(
                     NumberSelectorConfig(min=MIN_SNAPSHOT_INTERVAL, max=86400, unit_of_measurement="s")
                 ),
+                vol.Optional(
+                    CONF_CODE,
+                    description={"suggested_value": self.config_entry.options.get(CONF_CODE)},
+                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                vol.Required(
+                    CONF_CODE_ARM, default=self.config_entry.options.get(CONF_CODE_ARM, False)
+                ): BooleanSelector(),
             }
         )
         return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

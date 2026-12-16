@@ -49,7 +49,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
 class BentelAbsolutaInstallerRemoteAccess(BentelAbsolutaEntity, BinarySensorEntity):
     """`main.installerRemoteAccess`."""
 
-    _attr_name = "Installer remote access"
+    _attr_translation_key = "installer_remote_access"
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
     def __init__(self, coordinator: BentelAbsolutaCoordinator, serial: str, name: str) -> None:
@@ -64,7 +64,7 @@ class BentelAbsolutaInstallerRemoteAccess(BentelAbsolutaEntity, BinarySensorEnti
 class BentelAbsolutaAlarmActive(BentelAbsolutaEntity, BinarySensorEntity):
     """Top-level "something is in alarm somewhere" flag - `main.alarmNum`."""
 
-    _attr_name = "Alarm active"
+    _attr_translation_key = "alarm_active"
     _attr_device_class = BinarySensorDeviceClass.SAFETY
 
     def __init__(self, coordinator: BentelAbsolutaCoordinator, serial: str, name: str) -> None:
@@ -73,7 +73,8 @@ class BentelAbsolutaAlarmActive(BentelAbsolutaEntity, BinarySensorEntity):
 
     @property
     def is_on(self) -> bool | None:
-        return self.coordinator.data.get("main", {}).get("alarmNum", 0) > 0
+        count = self.coordinator.data.get("main", {}).get("alarmNum")
+        return None if count is None else count > 0
 
 
 class BentelAbsolutaPartitionNotReady(BentelAbsolutaEntity, BinarySensorEntity):
@@ -84,7 +85,7 @@ class BentelAbsolutaPartitionNotReady(BentelAbsolutaEntity, BinarySensorEntity):
     regardless of the partition's arm state.
     """
 
-    _attr_name = "Not ready"
+    _attr_translation_key = "not_ready"
     _attr_device_class = BinarySensorDeviceClass.PROBLEM
     _attr_entity_category = EntityCategory.DIAGNOSTIC
 
@@ -93,7 +94,7 @@ class BentelAbsolutaPartitionNotReady(BentelAbsolutaEntity, BinarySensorEntity):
     ) -> None:
         super().__init__(coordinator, f"{serial}:partition:{partition_id}:not_ready")
         self._partition_id = partition_id
-        self._attr_device_info = partition_device_info(serial, partition_id, label)
+        self._attr_device_info = partition_device_info(coordinator, serial, partition_id, label)
 
     @property
     def is_on(self) -> bool | None:
@@ -113,13 +114,13 @@ class BentelAbsolutaZoneOpening(BentelAbsolutaEntity, BinarySensorEntity):
     open, which also defensively covers alarm(1) and any future/unknown
     value rather than only the confirmed open(5)."""
 
-    _attr_name = "Opening"
+    _attr_translation_key = "zone_opening"
     _attr_device_class = BinarySensorDeviceClass.OPENING
 
     def __init__(self, coordinator: BentelAbsolutaCoordinator, serial: str, zone_id: int, label: str) -> None:
         super().__init__(coordinator, f"{serial}:zone:{zone_id}:opening")
         self._zone_id = zone_id
-        self._attr_device_info = zone_device_info(serial, zone_id, label)
+        self._attr_device_info = zone_device_info(coordinator, serial, zone_id, label)
 
     @property
     def is_on(self) -> bool | None:
@@ -132,13 +133,13 @@ class BentelAbsolutaZoneOpening(BentelAbsolutaEntity, BinarySensorEntity):
 class BentelAbsolutaZoneAlarm(BentelAbsolutaEntity, BinarySensorEntity):
     """`zoneStatus == 1` - confirmed via the one incidental real-alarm capture."""
 
-    _attr_name = "Alarm"
+    _attr_translation_key = "zone_alarm"
     _attr_device_class = BinarySensorDeviceClass.SAFETY
 
     def __init__(self, coordinator: BentelAbsolutaCoordinator, serial: str, zone_id: int, label: str) -> None:
         super().__init__(coordinator, f"{serial}:zone:{zone_id}:alarm")
         self._zone_id = zone_id
-        self._attr_device_info = zone_device_info(serial, zone_id, label)
+        self._attr_device_info = zone_device_info(coordinator, serial, zone_id, label)
 
     @property
     def is_on(self) -> bool | None:
