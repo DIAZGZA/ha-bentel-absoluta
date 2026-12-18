@@ -306,6 +306,28 @@ async def test_new_notifications_reach_the_event_entity(hass, panel):
     assert state(hass, "alarm_control_panel", "global") == "armed_away"
 
 
+async def test_a_valid_code_is_not_a_disarm_and_does_not_read_again(hass, panel):
+    """Every read is an access for the panel, and it notifies it."""
+    code = {"eventType": 3, "text": " Cod. Valido - APP - Ana ", "whoText": "Ana"}
+    panel.notifications = [{"id": 1, "eventType": 255, "text": "ARMADO Ana"}]
+    entry = await add(hass)
+    coordinator, event = entry.runtime_data.coordinator, eid(hass, "event", "events")
+    before, seen = state(hass, "alarm_control_panel", "global"), coordinator.last_read
+    assert before == "armed_away"
+    panel.notifications = [*panel.notifications, {"id": 2, **code}]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(event).attributes["event_type"] == "access"
+    assert state(hass, "alarm_control_panel", "global") == before
+    assert coordinator.last_read == seen
+
+    panel.notifications = [*panel.notifications, {"id": 3, **code}, {"id": 4, "eventType": 254, "text": "DESARMADO Ana"}]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert hass.states.get(event).attributes["event_type"] == "disarmed"
+    assert coordinator.last_read > seen
+
+
 async def test_diagnostics_have_no_secrets(hass, panel):
     entry = await add(hass, code="2468")
     text = str(await async_get_config_entry_diagnostics(hass, entry))

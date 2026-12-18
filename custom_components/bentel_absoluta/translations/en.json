@@ -88,6 +88,7 @@
               "armed": "Armed",
               "disarmed": "Disarmed",
               "alarm": "Alarm",
+              "access": "Code entered",
               "other": "Other"
             }
           }

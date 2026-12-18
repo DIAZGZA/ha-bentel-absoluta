@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.3.1 · 18/12/2026
+
+- **Corregido:** «código válido» (alguien ha entrado en la central) se tomaba por un **desarmado**. La alarma podía verse desarmada unos segundos estando armada, y las automatizaciones que actúan al desarmar podían dispararse. Ahora es un aviso propio: «Código introducido».
+- **Corregido:** en las centrales que avisan de cada entrada, la integración volvía a leer la central una y otra vez, cada 40 segundos. Ocupaba la única conexión y la app del móvil no podía entrar.
+
 ## 0.3.0 · 16/12/2026
 
 - **Nuevo:** sirena en el plano, en rojo cuando la alarma ha saltado. Puedes colocar varias.

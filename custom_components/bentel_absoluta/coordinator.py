@@ -62,6 +62,7 @@ from .const import (
     CONF_SYNC_INTERVAL,
     DEFAULT_SNAPSHOT_INTERVAL,
     DEFAULT_SYNC_INTERVAL,
+    DISARM_TEXT_MARKERS,
     DOMAIN,
     LIVE_DURATION,
     LIVE_MAX_FAILURES,
@@ -76,8 +77,8 @@ from .const import (
 
 # notification/synchronize eventType values.
 _EVENT_ARMED = 255
-_EVENT_DISARMED_A = 3
-_EVENT_DISARMED_B = 254
+_EVENT_ACCESS = 3
+_EVENT_DISARMED = 254
 _EVENT_ALARM = 0
 
 _LOGGER = logging.getLogger(__name__)
@@ -90,19 +91,23 @@ _RECENT_EVENTS = 20
 type Command = Callable[[BentelAbsolutaApiClient, str], Awaitable[bool | None]]
 
 
-def event_kind(event_type: Any) -> str:
-    """Our own name for a `notification/synchronize` eventType."""
+def event_kind(notification: dict[str, Any]) -> str:
+    """Our own name for a `notification/synchronize` entry."""
+    event_type = notification.get("eventType")
     if event_type == _EVENT_ARMED:
         return "armed"
-    if event_type in (_EVENT_DISARMED_A, _EVENT_DISARMED_B):
+    if event_type == _EVENT_DISARMED:
         return "disarmed"
+    if event_type == _EVENT_ACCESS:
+        text = f"{notification.get('text')} {notification.get('eventTypeText')}".lower()
+        return "disarmed" if any(m in text for m in DISARM_TEXT_MARKERS) else "access"
     return "alarm" if event_type == _EVENT_ALARM else "other"
 
 
 def describe_event(notification: dict[str, Any]) -> dict[str, Any]:
     """The readable part of a notification."""
     return {
-        "kind": event_kind(notification.get("eventType")),
+        "kind": event_kind(notification),
         "text": notification.get("text") or notification.get("eventTypeText"),
         "partition": (notification.get("partitionText") or "").strip("() ") or None,
         "who": (notification.get("whoText") or "").strip() or None,
@@ -250,7 +255,7 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     # ---- Tier 1: notification/synchronize ----
 
     async def _poll_tier1(self) -> bool:
-        """Returns True if at least one new notification was seen."""
+        """Returns True if something new may have changed the panel."""
         try:
             notifications = await self.api.synchronize()
         except BentelAbsolutaError:
@@ -304,7 +309,9 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 self._apply_fast_path(notification)
         self._last_synchronize_id = new_ids[-1]["id"]
         await self._store.async_save({"last_id": self._last_synchronize_id})
-        return True
+        # Reading the panel is itself an access: reading again because of one
+        # would never end, and would keep the panel's only connection busy.
+        return any(event_kind(n) != "access" for n in new_ids)
 
     def _partition_index(self, partition_text: str | None) -> int | None:
         """Match a synchronize entry's `partitionText` (e.g. "(CONTACTOS
@@ -354,7 +361,7 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                 arming_status[idx] = mode
             else:
                 main["globalArmingStatus"] = True
-        elif event_type in (_EVENT_DISARMED_A, _EVENT_DISARMED_B):
+        elif event_kind(notification) == "disarmed":
             if idx is not None and arming_status is not None and idx < len(arming_status):
                 arming_status[idx] = ARMING_DISARM
             else:

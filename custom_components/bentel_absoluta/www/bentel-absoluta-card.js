@@ -783,7 +783,7 @@ class BentelAbsolutaCard extends HTMLElement {
 
   _events(item) {
     const t = this._t;
-    const icons = { armed: "mdi:shield-lock", disarmed: "mdi:shield-off-outline", alarm: "mdi:bell-ring", other: "mdi:information-outline" };
+    const icons = { armed: "mdi:shield-lock", disarmed: "mdi:shield-off-outline", alarm: "mdi:bell-ring", access: "mdi:account-key", other: "mdi:information-outline" };
     return h("div", {}, h("h3", {}, t.events), h("ol", {}, item.state.attributes.recent.slice(0, 6).map((ev) =>
       h("li", { class: ev.kind }, icon(icons[ev.kind] || icons.other),
         h("span", {}, [ev.text || t[ev.kind], ev.partition, ev.who].filter((v, i, all) => v && all.indexOf(v) === i).join(" · ")),

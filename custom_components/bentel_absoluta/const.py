@@ -92,6 +92,11 @@ ZONE_STATUS_BYPASSED = 4
 # panel language safely falls back to treating the event as a full/Away
 # arm rather than raising, since this is only a best-effort optimistic
 # update - the next full status refresh always corrects it either way.
+# eventType 3 is "valid code": somebody got in, and that includes every read
+# made by this integration. Some panels were thought to use it for a disarm
+# too, so it only counts as one when the panel's own text says so.
+DISARM_TEXT_MARKERS = ("desarm", "disarm", "disinser", "désarm")
+
 PARTIAL_ARM_TEXT_MARKERS = (
     "parcial",  # Portuguese, e.g. "Armado Parcial"
 )

@@ -88,6 +88,7 @@
               "armed": "Armada",
               "disarmed": "Desarmada",
               "alarm": "Alarma",
+              "access": "Código introducido",
               "other": "Otro"
             }
           }

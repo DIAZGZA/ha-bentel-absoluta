@@ -28,7 +28,7 @@ class BentelAbsolutaEvents(BentelAbsolutaEntity, EventEntity):
     """Each new notification, plus the panel's own recent history."""
 
     _attr_translation_key = "panel_event"
-    _attr_event_types = ["armed", "disarmed", "alarm", "other"]
+    _attr_event_types = ["armed", "disarmed", "alarm", "access", "other"]
     # The panel already keeps this list: no need to store it on every change.
     _unrecorded_attributes = frozenset({"recent"})
 
