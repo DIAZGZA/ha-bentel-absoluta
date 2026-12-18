@@ -238,6 +238,8 @@ class FakePanel:
             seq, (part, off) = p[0], m.read_var(p, 1)
             mode = p[off]
             targets = self.partitions if not part else [part]
+            if mode & 0x7F == 0x0E:
+                targets = self.partitions[1:]  # a customised mode with only some of them
             # A partition with an open zone is not armed (unless forced). Like a
             # real Absoluta 16 (fw 3.60.37), arming "all partitions" still arms
             # the ready ones and answers 0502 0x01 if any could not be armed.

@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.4.1 · 18/12/2026
+
+- **Corregido:** en la conexión local, un modo que arma solo algunas particiones podía quedarse «encendido» después de desarmar, o no distinguir qué particiones había armado.
+- **Corregido:** en la conexión local, al reiniciar Home Assistant se olvidaba con qué modo se había armado la central.
+
 ## 0.4.0 · 18/12/2026
 
 - **Nuevo: conexión local.** Home Assistant puede hablar directamente con la central por la red de casa, sin internet ni la nube de Bentel. Las puertas se leen cada 5 segundos. Se activa en **Reconfigurar**, con la dirección IP del módulo ABS-IP. Si la dejas vacía, todo sigue como hasta ahora.

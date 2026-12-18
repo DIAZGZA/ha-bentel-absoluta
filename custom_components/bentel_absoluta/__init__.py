@@ -21,7 +21,7 @@ from .api import BentelAbsolutaApiClient
 from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator, sync_store
 from .frontend import async_register_card
-from .local import LocalCoordinator
+from .local import LocalCoordinator, modes_store
 from .plan import async_register_plan, plan_store
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -89,3 +89,4 @@ async def async_remove_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEnt
     """Leave nothing behind when the panel is removed."""
     await plan_store(hass, entry.entry_id).async_remove()
     await sync_store(hass, entry.entry_id).async_remove()
+    await modes_store(hass, entry.entry_id).async_remove()

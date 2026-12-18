@@ -23,6 +23,7 @@ from homeassistant.exceptions import (
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -104,6 +105,11 @@ _OTHER_TEXTS_ES = {
 _DEFAULT_SHIFT = -1
 
 
+def modes_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Remembers the mode each partition was armed with."""
+    return Store(hass, 1, f"{DOMAIN}_{entry_id}_modes")
+
+
 class LocalApi:
     """The cloud client's commands, sent straight to the panel."""
 
@@ -149,6 +155,9 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
         self.partition_shift = _DEFAULT_SHIFT
         self._groups: list[str] = []
         self._history_read = False
+        # The panel does not say which mode it was armed with: remember it.
+        self._modes_store = modes_store(hass, entry.entry_id)
+        self._saved_modes: dict[str, Any] | None = None
 
     async def async_setup(self) -> None:
         self.client.on_auth_failed = lambda: self.entry.async_start_reauth(self.hass)
@@ -157,6 +166,7 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
             self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._async_stop)
         )
         self.entry.async_on_unload(self.client.add_event_listener(self._on_log))
+        self.client.load_arming_snapshot(await self._modes_store.async_load())
         try:
             await self.client.start()
         except AuthenticationFailed as err:
@@ -215,7 +225,11 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
         return [
             p
             for p in self.client.user_partitions
-            if (current := self.client.arming_mode(p)) and current[0] == mode
+            # A mode may arm only some partitions, though the order names them all.
+            if p in self.client.partitions
+            and self._arming(p) != ARMING_DISARM
+            and (current := self.client.arming_mode(p))
+            and current[0] == mode
         ]
 
     def _arming(self, partition: int) -> int:
@@ -305,7 +319,14 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
         if data["status"]["partitionIds"]:
             self.last_read = dt_util.utcnow()
             self._read_history()
+            self._save_modes()
             self.async_set_updated_data(data)
+
+    def _save_modes(self) -> None:
+        snapshot = self.client.arming_snapshot()
+        if snapshot != self._saved_modes:
+            self._saved_modes = snapshot
+            self._modes_store.async_delay_save(lambda: snapshot, 1)
 
     # ---- the panel's log, as the same events the cloud gives ----
 

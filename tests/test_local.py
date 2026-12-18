@@ -238,3 +238,32 @@ async def test_armed_with_every_zone_open_and_bypassed(hass, panel):
     await hass.async_block_till_done()
     assert seen == ["Código no válido"]
     await stop(hass, entry)
+
+
+async def test_a_mode_that_arms_only_some_partitions(hass, panel):
+    entry = entry_for(panel)
+    entry.add_to_hass(hass)
+    for group in "AB":
+        er.async_get(hass).async_get_or_create(
+            "switch", DOMAIN, f"{SERIAL}:group:{group}", config_entry=entry
+        )
+    await start(hass, entry)
+    assert state(hass, "switch", "group:B") == "off"
+
+    await call(hass, "switch", "turn_on", "group:B")
+    await until(hass, lambda: state(hass, "switch", "group:B") == "on")
+    assert state(hass, "switch", "group:A") == "off"
+    assert state(hass, "alarm_control_panel", "partition:0:alarm") == "disarmed"
+    assert state(hass, "alarm_control_panel", "partition:1:alarm").startswith("armed")
+
+    # The panel forgets to say the mode after a restart: it has to be remembered.
+    client = entry.runtime_data.coordinator.client
+    await until(hass, lambda: client._events_initialized)
+    await asyncio.sleep(1.2)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await until(hass, lambda: state(hass, "switch", "group:B") == "on")
+
+    await call(hass, "switch", "turn_off", "group:B")
+    await until(hass, lambda: state(hass, "switch", "group:B") == "off")
+    assert panel.part_raw[2][0] == 2
+    await stop(hass, entry)
