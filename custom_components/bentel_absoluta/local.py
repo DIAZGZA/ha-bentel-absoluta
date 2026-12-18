@@ -67,6 +67,9 @@ _LOG_KINDS = {
     0x0066: _EVENT_DISARMED,
     0x0015: _EVENT_ACCESS,
 }
+_LAST_READ_EVERY = timedelta(seconds=60)
+# Requests to arm or disarm: the panel logs their result right after them.
+_REQUESTS = {*range(0x05, 0x0C), *range(0x3F, 0x44), 0x69}
 _NOISE = ("receipts", "datetime", "phone", "queued")
 _TEXTS = {
     "es": {
@@ -94,6 +97,9 @@ _OTHER_TEXTS_ES = {
     0x0067: "Desarmado rechazado",
     0x4000: "Zona anulada",
     0x4001: "Zona reactivada",
+    0x4002: "Zona anulada",
+    0x4802: "Zona reactivada",
+    0x006A: "No se pudo armar",
     0x301A: "Sin corriente eléctrica",
     0x381A: "Vuelve la corriente eléctrica",
     0x3016: "Batería de la central baja",
@@ -316,10 +322,16 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
             self.async_set_update_error(UpdateFailed("Connection to the panel lost"))
             return
         data = self._read()
-        if data["status"]["partitionIds"]:
-            self.last_read = dt_util.utcnow()
-            self._read_history()
-            self._save_modes()
+        if not data["status"]["partitionIds"]:
+            return
+        self._save_modes()
+        # The client reports every read, changed or not. Publishing them all
+        # would fill the recorder with a new "last read" every few seconds.
+        now = dt_util.utcnow()
+        due = self.last_read is None or now - self.last_read >= _LAST_READ_EVERY
+        if self._read_history() or due or data != self.data or not self.last_update_success:
+            if due:
+                self.last_read = now
             self.async_set_updated_data(data)
 
     def _save_modes(self) -> None:
@@ -361,7 +373,7 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
     @staticmethod
     def _is_noise(code: int) -> bool:
         """Phone calls, receipts and clock changes: the panel logs them by the dozen."""
-        return any((code >> 12, code & 0x07FF) in IGNORABLE_EVENTS[name] for name in _NOISE)
+        return code in _REQUESTS or any((code >> 12, code & 0x07FF) in IGNORABLE_EVENTS[name] for name in _NOISE)
 
     def _notification(
         self, code: int, text: str, areas: Sequence[int], zone: int | None, when: str | None
@@ -383,10 +395,10 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
             "eventTime": when,
         }
 
-    def _read_history(self) -> None:
+    def _read_history(self) -> bool:
         """Show what happened before Home Assistant started, without announcing it."""
         if self._history_read or not self.client.last_events:
-            return
+            return False
         self._history_read = True
         self.recent_events = [
             describe_event(
@@ -401,6 +413,7 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
             for e in self.client.last_events
             if not self._is_noise(e.event_id)
         ]
+        return True
 
     # ---- commands ----
 

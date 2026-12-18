@@ -267,3 +267,30 @@ async def test_a_mode_that_arms_only_some_partitions(hass, panel):
     await until(hass, lambda: state(hass, "switch", "group:B") == "off")
     assert panel.part_raw[2][0] == 2
     await stop(hass, entry)
+
+
+async def test_unchanged_reads_do_not_fill_the_history(hass, panel):
+    hass.config.language = "es"
+    panel.log_event(0x4000)
+    entry = await start(hass, entry_for(panel))
+    coordinator = entry.runtime_data.coordinator
+    client = coordinator.client
+    await until(hass, lambda: client._events_initialized and coordinator.recent_events)
+    published = []
+    entry.async_on_unload(coordinator.async_add_listener(lambda: published.append(1)))
+    for _ in range(5):
+        await client.refresh()
+        client._notify()
+    assert not published
+    panel.zone_raw[1] = 1
+    client.request_refresh()
+    await until(hass, lambda: state(hass, "binary_sensor", "zone:0:opening") == "on")
+
+    seen = []
+    hass.bus.async_listen("bentel_absoluta_event", lambda e: seen.append(e.data["text"]))
+    for code in (0x0069, 0x0044, 0x4802):
+        panel.log_event(code)
+    await client.check_events()
+    await hass.async_block_till_done()
+    assert seen == ["Armado rechazado", "Zona reactivada"]
+    await stop(hass, entry)

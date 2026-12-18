@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.4.2 · 18/12/2026
+
+- **Corregido:** en la conexión local, «Última lectura» cambiaba cada 5 segundos y llenaba el historial de Home Assistant. Ahora se actualiza una vez por minuto.
+- En la conexión local ya no se avisa de cada petición de armar o desarmar, solo de su resultado. Más avisos en español.
+
 ## 0.4.1 · 18/12/2026
 
 - **Corregido:** en la conexión local, un modo que arma solo algunas particiones podía quedarse «encendido» después de desarmar, o no distinguir qué particiones había armado.
