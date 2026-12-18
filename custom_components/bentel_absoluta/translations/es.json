@@ -47,6 +47,14 @@
     "step": {
       "init": {
         "title": "Opciones de Bentel Absoluta",
+        "menu_options": {
+          "ajustes": "Lectura y código",
+          "grabacion": "Grabar al saltar la alarma",
+          "destinos": "Dónde enviar las grabaciones"
+        }
+      },
+      "ajustes": {
+        "title": "Lectura y código",
         "data": {
           "sync_interval": "Cada cuánto se consultan los avisos",
           "snapshot_interval": "Cada cuánto se lee el estado completo",
@@ -56,6 +64,50 @@
         "data_description": {
           "snapshot_interval": "Cada cuánto se leen las zonas. Cada lectura ocupa un momento la única conexión de la central, así que un intervalo corto puede interrumpir la app del móvil.",
           "code": "Lo eliges tú y solo se usa en Home Assistant. Es mejor no repetir el PIN de la central. Déjalo vacío para desarmar sin código."
+        }
+      },
+      "grabacion": {
+        "title": "Grabar al saltar la alarma",
+        "description": "Cuando una zona entra en alarma, se graba la cámara que le asignes y se envía a los destinos que configures. Asigna una cámara a cada zona abajo.\n\n{zonas}",
+        "data": {
+          "enabled": "Grabar cuando salte la alarma",
+          "duration": "Segundos a grabar",
+          "lookback": "Segundos grabados de antes del disparo",
+          "local_dir": "Carpeta local para las grabaciones",
+          "keep_local": "Conservar la copia local tras enviarla"
+        },
+        "data_description": {
+          "lookback": "Solo funciona si la cámara mantiene un búfer de vídeo.",
+          "local_dir": "Debe ser una carpeta permitida (por ejemplo dentro de /media). Se crea si no existe."
+        }
+      },
+      "destinos": {
+        "title": "Dónde enviar las grabaciones",
+        "description": "Cada bloque es opcional: un destino solo se usa cuando rellenas su dirección. Siempre se guarda una copia local según el paso anterior.",
+        "data": {
+          "smb_host": "SMB · servidor",
+          "smb_share": "SMB · recurso compartido",
+          "smb_path": "SMB · carpeta",
+          "smb_username": "SMB · usuario",
+          "smb_password": "SMB · contraseña",
+          "sftp_host": "SFTP/SSH · servidor",
+          "sftp_port": "SFTP/SSH · puerto",
+          "sftp_path": "SFTP/SSH · carpeta",
+          "sftp_username": "SFTP/SSH · usuario",
+          "sftp_password": "SFTP/SSH · contraseña",
+          "ftp_host": "FTP · servidor",
+          "ftp_port": "FTP · puerto",
+          "ftp_path": "FTP · carpeta",
+          "ftp_username": "FTP · usuario",
+          "ftp_password": "FTP · contraseña",
+          "ftp_tls": "FTP · usar TLS (FTPS)",
+          "email_host": "Correo · servidor SMTP",
+          "email_port": "Correo · puerto SMTP",
+          "email_username": "Correo · usuario",
+          "email_password": "Correo · contraseña",
+          "email_from": "Correo · de",
+          "email_to": "Correo · para",
+          "email_tls": "Correo · usar STARTTLS"
         }
       }
     },

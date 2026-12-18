@@ -30,6 +30,8 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     BooleanSelector,
+    EntitySelector,
+    EntitySelectorConfig,
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
@@ -51,17 +53,35 @@ from .const import (
     CONF_CODE_ARM,
     CONF_NAME,
     CONF_PIN,
+    CONF_RECORD,
     CONF_SERIAL,
     CONF_SNAPSHOT_INTERVAL,
     CONF_SYNC_INTERVAL,
+    DEFAULT_FTP_PORT,
     DEFAULT_LOCAL_PORT,
+    DEFAULT_RECORD_DURATION,
+    DEFAULT_RECORD_LOCAL_DIR,
+    DEFAULT_RECORD_LOOKBACK,
+    DEFAULT_SFTP_PORT,
+    DEFAULT_SMTP_PORT,
     DEFAULT_SNAPSHOT_INTERVAL,
     DEFAULT_SYNC_INTERVAL,
     DOMAIN,
     MIN_SNAPSHOT_INTERVAL,
+    RECORD_CAMERAS,
+    RECORD_DURATION,
+    RECORD_EMAIL,
+    RECORD_ENABLED,
+    RECORD_FTP,
+    RECORD_KEEP_LOCAL,
+    RECORD_LOCAL_DIR,
+    RECORD_LOOKBACK,
+    RECORD_SFTP,
+    RECORD_SMB,
     SESSION_CEILING_SNAPSHOT,
     UNREACHABLE_RETRY_DELAY,
 )
+from .entity import all_zone_ids
 from .itv2.client import AuthenticationFailed, ITv2Error
 from .local import async_check
 
@@ -271,15 +291,35 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
-    """Options: the two poll intervals and the optional code."""
+    """Options: the poll intervals + code, plus recording a camera on alarm.
+
+    A menu splits the three unrelated concerns so each form stays short.
+    Every step merges its own keys into the existing options and leaves the
+    rest untouched, so saving one section never wipes another.
+    """
+
+    def _merge(self, updated: dict[str, Any]) -> ConfigFlowResult:
+        """Save `updated` on top of whatever options already exist."""
+        return self.async_create_entry(data={**self.config_entry.options, **updated})
+
+    def _record(self) -> dict[str, Any]:
+        return dict(self.config_entry.options.get(CONF_RECORD) or {})
+
+    def _zones(self) -> dict[int, str]:
+        """zoneId -> label from the running coordinator (empty if not loaded)."""
+        data = getattr(getattr(self.config_entry, "runtime_data", None), "coordinator", None)
+        return all_zone_ids(data.data) if data and data.data else {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self.async_show_menu(step_id="init", menu_options=["ajustes", "grabacion", "destinos"])
+
+    async def async_step_ajustes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
             if user_input[CONF_SNAPSHOT_INTERVAL] < MIN_SNAPSHOT_INTERVAL:
                 errors["base"] = "snapshot_interval_too_low"
             else:
-                return self.async_create_entry(data=user_input)
+                return self._merge(user_input)
 
         current_sync = self.config_entry.options.get(CONF_SYNC_INTERVAL, DEFAULT_SYNC_INTERVAL)
         current_snapshot = self.config_entry.options.get(CONF_SNAPSHOT_INTERVAL, DEFAULT_SNAPSHOT_INTERVAL)
@@ -300,4 +340,140 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
                 ): BooleanSelector(),
             }
         )
-        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="ajustes", data_schema=schema, errors=errors)
+
+    async def async_step_grabacion(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Turn recording on and map one camera to each zone."""
+        record = self._record()
+        zones = self._zones()
+        if user_input is not None:
+            cameras = {
+                str(zone_id): user_input[f"cam_{zone_id}"]
+                for zone_id in zones
+                if user_input.get(f"cam_{zone_id}")
+            }
+            record.update(
+                {
+                    RECORD_ENABLED: user_input[RECORD_ENABLED],
+                    RECORD_DURATION: int(user_input[RECORD_DURATION]),
+                    RECORD_LOOKBACK: int(user_input[RECORD_LOOKBACK]),
+                    RECORD_LOCAL_DIR: user_input[RECORD_LOCAL_DIR].strip(),
+                    RECORD_KEEP_LOCAL: user_input[RECORD_KEEP_LOCAL],
+                    RECORD_CAMERAS: cameras,
+                }
+            )
+            return self._merge({CONF_RECORD: record})
+
+        mapping = record.get(RECORD_CAMERAS) or {}
+        schema: dict[Any, Any] = {
+            vol.Required(RECORD_ENABLED, default=record.get(RECORD_ENABLED, False)): BooleanSelector(),
+            vol.Required(
+                RECORD_DURATION, default=record.get(RECORD_DURATION, DEFAULT_RECORD_DURATION)
+            ): NumberSelector(NumberSelectorConfig(min=1, max=300, unit_of_measurement="s")),
+            vol.Required(
+                RECORD_LOOKBACK, default=record.get(RECORD_LOOKBACK, DEFAULT_RECORD_LOOKBACK)
+            ): NumberSelector(NumberSelectorConfig(min=0, max=60, unit_of_measurement="s")),
+            vol.Required(
+                RECORD_LOCAL_DIR, default=record.get(RECORD_LOCAL_DIR, DEFAULT_RECORD_LOCAL_DIR)
+            ): TextSelector(),
+            vol.Required(RECORD_KEEP_LOCAL, default=record.get(RECORD_KEEP_LOCAL, True)): BooleanSelector(),
+        }
+        for zone_id, _label in zones.items():
+            schema[
+                vol.Optional(
+                    f"cam_{zone_id}",
+                    description={"suggested_value": mapping.get(str(zone_id))},
+                )
+            ] = EntitySelector(EntitySelectorConfig(domain="camera"))
+
+        legend = (
+            "\n".join(f"- `cam_{zone_id}` → {label}" for zone_id, label in zones.items())
+            if zones
+            else "No zones have been read from the panel yet."
+        )
+        return self.async_show_form(
+            step_id="grabacion",
+            data_schema=vol.Schema(schema),
+            description_placeholders={"zonas": legend},
+        )
+
+    async def async_step_destinos(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Where to send each clip: a local copy is always kept per the grabación step.
+
+        A transport is only attempted when its address field is filled in, so
+        leaving a whole block empty simply disables it.
+        """
+        record = self._record()
+        if user_input is not None:
+            record[RECORD_SMB] = {
+                "host": user_input.get("smb_host", "").strip(),
+                "share": user_input.get("smb_share", "").strip(),
+                "path": user_input.get("smb_path", "").strip(),
+                "username": user_input.get("smb_username", ""),
+                "password": user_input.get("smb_password", ""),
+            }
+            record[RECORD_SFTP] = {
+                "host": user_input.get("sftp_host", "").strip(),
+                "port": int(user_input.get("sftp_port", DEFAULT_SFTP_PORT)),
+                "path": user_input.get("sftp_path", "").strip(),
+                "username": user_input.get("sftp_username", ""),
+                "password": user_input.get("sftp_password", ""),
+            }
+            record[RECORD_FTP] = {
+                "host": user_input.get("ftp_host", "").strip(),
+                "port": int(user_input.get("ftp_port", DEFAULT_FTP_PORT)),
+                "path": user_input.get("ftp_path", "").strip(),
+                "username": user_input.get("ftp_username", ""),
+                "password": user_input.get("ftp_password", ""),
+                "tls": user_input.get("ftp_tls", False),
+            }
+            record[RECORD_EMAIL] = {
+                "host": user_input.get("email_host", "").strip(),
+                "port": int(user_input.get("email_port", DEFAULT_SMTP_PORT)),
+                "username": user_input.get("email_username", ""),
+                "password": user_input.get("email_password", ""),
+                "from": user_input.get("email_from", "").strip(),
+                "to": user_input.get("email_to", "").strip(),
+                "tls": user_input.get("email_tls", True),
+            }
+            return self._merge({CONF_RECORD: record})
+
+        smb = record.get(RECORD_SMB) or {}
+        sftp = record.get(RECORD_SFTP) or {}
+        ftp = record.get(RECORD_FTP) or {}
+        email = record.get(RECORD_EMAIL) or {}
+        pw = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+        def opt(key: str, value: Any) -> Any:
+            return vol.Optional(key, description={"suggested_value": value})
+
+        port = NumberSelector(NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX))
+
+        schema = vol.Schema(
+            {
+                opt("smb_host", smb.get("host")): TextSelector(),
+                opt("smb_share", smb.get("share")): TextSelector(),
+                opt("smb_path", smb.get("path")): TextSelector(),
+                opt("smb_username", smb.get("username")): TextSelector(),
+                opt("smb_password", smb.get("password")): pw,
+                opt("sftp_host", sftp.get("host")): TextSelector(),
+                vol.Required("sftp_port", default=sftp.get("port", DEFAULT_SFTP_PORT)): port,
+                opt("sftp_path", sftp.get("path")): TextSelector(),
+                opt("sftp_username", sftp.get("username")): TextSelector(),
+                opt("sftp_password", sftp.get("password")): pw,
+                opt("ftp_host", ftp.get("host")): TextSelector(),
+                vol.Required("ftp_port", default=ftp.get("port", DEFAULT_FTP_PORT)): port,
+                opt("ftp_path", ftp.get("path")): TextSelector(),
+                opt("ftp_username", ftp.get("username")): TextSelector(),
+                opt("ftp_password", ftp.get("password")): pw,
+                vol.Required("ftp_tls", default=ftp.get("tls", False)): BooleanSelector(),
+                opt("email_host", email.get("host")): TextSelector(),
+                vol.Required("email_port", default=email.get("port", DEFAULT_SMTP_PORT)): port,
+                opt("email_username", email.get("username")): TextSelector(),
+                opt("email_password", email.get("password")): pw,
+                opt("email_from", email.get("from")): TextSelector(),
+                opt("email_to", email.get("to")): TextSelector(),
+                vol.Required("email_tls", default=email.get("tls", True)): BooleanSelector(),
+            }
+        )
+        return self.async_show_form(step_id="destinos", data_schema=schema)

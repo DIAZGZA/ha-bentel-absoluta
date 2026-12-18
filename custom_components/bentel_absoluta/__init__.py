@@ -21,6 +21,7 @@ from .api import BentelAbsolutaApiClient
 from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator, sync_store
 from .frontend import async_register_card
+from .grabacion import GestorGrabacion
 from .local import LocalCoordinator, modes_store
 from .plan import async_register_plan, plan_store
 
@@ -42,6 +43,7 @@ class BentelAbsolutaData:
 
     api: BentelAbsolutaApiClient
     coordinator: BentelAbsolutaCoordinator
+    gestor_grabacion: GestorGrabacion | None = None
 
 
 type BentelAbsolutaConfigEntry = ConfigEntry[BentelAbsolutaData]
@@ -76,6 +78,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
         model="Absoluta",
     )
     coordinator.panel_device_id = panel.id
+
+    # Record the mapped camera and send the clip out when a zone goes into alarm.
+    gestor = GestorGrabacion(hass, entry, coordinator)
+    entry.async_on_unload(gestor.start())
+    entry.runtime_data.gestor_grabacion = gestor
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

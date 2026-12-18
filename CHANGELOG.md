@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.6.0 · 18/12/2026
+
+- **Nuevo: grabar al saltar la alarma.** Cuando una zona entra en alarma, Home Assistant **graba la cámara** que le hayas asignado y guarda el vídeo.
+- **Asignación explícita zona → cámara**, en **Opciones → Grabar al saltar la alarma**: eliges la cámara de cada zona, los segundos a grabar (y los de antes del disparo si la cámara los guarda) y la carpeta local.
+- **Dónde enviar el vídeo** (en **Opciones → Dónde enviar las grabaciones**), tantos destinos como quieras a la vez: **carpeta local**, **SMB** (carpeta de red), **SFTP/SSH**, **FTP** y **correo**. Cada destino solo se usa si rellenas su dirección.
+- Los envíos se hacen sin bloquear Home Assistant y cada destino avisa por separado si falla. Las contraseñas se guardan en la configuración de Home Assistant, nunca en el código.
+
 ## 0.5.0 · 18/12/2026
 
 - **Nuevo:** cuando salta la alarma, la tarjeta enseña **en vivo las cámaras del plano**, arriba del todo. Primero la cámara más cercana a la zona que ha saltado y luego las demás. Al tocar una se abre a pantalla completa.

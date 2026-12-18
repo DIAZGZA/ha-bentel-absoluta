@@ -36,6 +36,7 @@
 | 🚪 **Sensores** | Estado de cada zona, zonas en alarma y exclusión de zonas |
 | 🗺️ **Plano** | Los sensores y el teclado sobre el plano de tu casa, que se encienden al detectar |
 | 📡 **En directo** | Cambios al momento durante 10 minutos, cuando lo necesites |
+| 📹 **Cámaras** | Al saltar la alarma las ves en vivo y puede **grabar** la cámara de la zona y enviarla |
 | 🔔 **Avisos** | Historial de la central y automatizaciones para el móvil |
 | 🔢 **Código opcional** | Para desarmar y, si quieres, también para armar |
 
@@ -115,6 +116,8 @@ Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo
 
 📹 **Cámaras al saltar la alarma.** Si pones cámaras en el plano, cuando la alarma salta la tarjeta las enseña **en vivo**, arriba del todo. Primero la cámara más cercana a la zona que ha saltado y después las demás. Toca una para verla a pantalla completa.
 
+🎥 **Grabar al saltar la alarma.** Además de verlas, Home Assistant puede **grabar** la cámara de la zona que salta y enviar el vídeo. Lo configuras en [Opciones](#️-opciones).
+
 🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
 
 ## 🔔 Automatizaciones
@@ -126,7 +129,9 @@ Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo
 
 ## ⚙️ Opciones
 
-En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**:
+En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**. Hay un menú con tres apartados:
+
+**Lectura y código**
 
 | Opción | De serie |
 |---|---|
@@ -135,6 +140,24 @@ En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**:
 | Código para desarmar | Ninguno |
 
 Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la alarma. El código no protege la exclusión de zonas.
+
+**Grabar al saltar la alarma**
+
+Activas la grabación y asignas **una cámara a cada zona**. Cuando esa zona salta, se graba su cámara con el servicio `camera.record`. Eliges los segundos a grabar, los segundos *de antes* del disparo (si la cámara mantiene búfer) y la carpeta local (de serie `/media/bentel-absoluta`, que debe estar permitida en Home Assistant).
+
+**Dónde enviar las grabaciones**
+
+Puedes mandar el vídeo a varios sitios a la vez. Cada bloque es opcional: solo se usa si rellenas su dirección.
+
+| Destino | Lo que necesita |
+|---|---|
+| **Carpeta local** | se guarda siempre (puedes decidir si conservar la copia tras enviarla) |
+| **SMB** (carpeta de red) | servidor, recurso compartido, carpeta, usuario y contraseña |
+| **SFTP / SSH** | servidor, puerto (22), carpeta, usuario y contraseña |
+| **FTP** | servidor, puerto (21), carpeta, usuario, contraseña y si usa TLS |
+| **Correo** | servidor SMTP, puerto (587/465), usuario, contraseña, remitente y destinatario |
+
+Las contraseñas se guardan en la configuración de Home Assistant, nunca en el repositorio.
 
 ## 🏠 Conexión local (sin internet)
 

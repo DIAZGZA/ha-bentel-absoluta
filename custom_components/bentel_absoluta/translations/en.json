@@ -47,6 +47,14 @@
     "step": {
       "init": {
         "title": "Bentel Absoluta options",
+        "menu_options": {
+          "ajustes": "Polling and code",
+          "grabacion": "Record on alarm",
+          "destinos": "Where to send the recordings"
+        }
+      },
+      "ajustes": {
+        "title": "Polling and code",
         "data": {
           "sync_interval": "Event poll interval",
           "snapshot_interval": "Full status refresh interval",
@@ -56,6 +64,50 @@
         "data_description": {
           "snapshot_interval": "How often zones are read. Each read briefly uses the panel's only connection, so a short interval can interrupt the mobile app.",
           "code": "Chosen by you and only used in Home Assistant. Better not to reuse the panel PIN. Leave it empty to disarm without a code."
+        }
+      },
+      "grabacion": {
+        "title": "Record on alarm",
+        "description": "When a zone goes into alarm, the camera you assign to it is recorded and sent to the destinations you set up. Assign a camera to each zone below.\n\n{zonas}",
+        "data": {
+          "enabled": "Record when the alarm goes off",
+          "duration": "Seconds to record",
+          "lookback": "Seconds recorded from before the trigger",
+          "local_dir": "Local folder for the recordings",
+          "keep_local": "Keep the local copy after sending it"
+        },
+        "data_description": {
+          "lookback": "Only works if the camera keeps a stream buffer.",
+          "local_dir": "Must be an allowed folder (for example under /media). It is created if it does not exist."
+        }
+      },
+      "destinos": {
+        "title": "Where to send the recordings",
+        "description": "Each block is optional: a destination is only used when its address is filled in. A local copy is always kept according to the previous step.",
+        "data": {
+          "smb_host": "SMB · server",
+          "smb_share": "SMB · share",
+          "smb_path": "SMB · folder",
+          "smb_username": "SMB · user",
+          "smb_password": "SMB · password",
+          "sftp_host": "SFTP/SSH · server",
+          "sftp_port": "SFTP/SSH · port",
+          "sftp_path": "SFTP/SSH · folder",
+          "sftp_username": "SFTP/SSH · user",
+          "sftp_password": "SFTP/SSH · password",
+          "ftp_host": "FTP · server",
+          "ftp_port": "FTP · port",
+          "ftp_path": "FTP · folder",
+          "ftp_username": "FTP · user",
+          "ftp_password": "FTP · password",
+          "ftp_tls": "FTP · use TLS (FTPS)",
+          "email_host": "Email · SMTP server",
+          "email_port": "Email · SMTP port",
+          "email_username": "Email · user",
+          "email_password": "Email · password",
+          "email_from": "Email · from",
+          "email_to": "Email · to",
+          "email_tls": "Email · use STARTTLS"
         }
       }
     },

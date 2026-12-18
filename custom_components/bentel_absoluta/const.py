@@ -28,6 +28,31 @@ DEFAULT_SYNC_INTERVAL = 30  # seconds
 DEFAULT_SNAPSHOT_INTERVAL = 600  # seconds (10 minutes)
 MIN_SNAPSHOT_INTERVAL = 120  # seconds (2 minutes) - enforced floor
 
+# ---- Recording cameras when a zone goes into alarm (0.6.0) ----
+# The whole recording configuration lives under this single options key, as
+# a dict, so the existing options (intervals, code) are never disturbed.
+CONF_RECORD = "record"
+# Keys inside the record dict:
+RECORD_ENABLED = "enabled"
+RECORD_DURATION = "duration"  # seconds of video to keep after the trigger
+RECORD_LOOKBACK = "lookback"  # seconds of video from before the trigger (needs the camera's stream)
+RECORD_LOCAL_DIR = "local_dir"
+RECORD_KEEP_LOCAL = "keep_local"
+RECORD_CAMERAS = "cameras"  # {str(zone_id): "camera.entity"}
+RECORD_SMB = "smb"
+RECORD_SFTP = "sftp"
+RECORD_FTP = "ftp"
+RECORD_EMAIL = "email"
+DEFAULT_RECORD_DURATION = 15  # seconds
+# 0 by default: a camera with no stream prerecord buffer can make camera.record
+# fail if asked for seconds from before the trigger. The user can raise it.
+DEFAULT_RECORD_LOOKBACK = 0  # seconds
+DEFAULT_RECORD_LOCAL_DIR = "/media/bentel-absoluta"
+# A transport is only attempted when its own "address" field is filled in.
+DEFAULT_SFTP_PORT = 22
+DEFAULT_FTP_PORT = 21
+DEFAULT_SMTP_PORT = 587
+
 # ---- API constants ----
 API_BASE = "https://mobile.absoluta.info"
 APP_VERSION = "3.3.0"
