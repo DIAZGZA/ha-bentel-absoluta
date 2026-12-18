@@ -113,6 +113,8 @@ Antes de armar, te avisa si hay algo abierto.
 
 Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo cuando la alarma ha saltado: la central no dice si está sonando. Los sensores de otras marcas **solo se ven en el plano, no hacen saltar la alarma**.
 
+📹 **Cámaras al saltar la alarma.** Si pones cámaras en el plano, cuando la alarma salta la tarjeta las enseña **en vivo**, arriba del todo. Primero la cámara más cercana a la zona que ha saltado y después las demás. Toca una para verla a pantalla completa.
+
 🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
 
 ## 🔔 Automatizaciones

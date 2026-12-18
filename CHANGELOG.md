@@ -1,5 +1,9 @@
 # Historial de cambios
 
+## 0.5.0 · 18/12/2026
+
+- **Nuevo:** cuando salta la alarma, la tarjeta enseña **en vivo las cámaras del plano**, arriba del todo. Primero la cámara más cercana a la zona que ha saltado y luego las demás. Al tocar una se abre a pantalla completa.
+
 ## 0.4.2 · 18/12/2026
 
 - **Corregido:** en la conexión local, «Última lectura» cambiaba cada 5 segundos y llenaba el historial de Home Assistant. Ahora se actualiza una vez por minuto.

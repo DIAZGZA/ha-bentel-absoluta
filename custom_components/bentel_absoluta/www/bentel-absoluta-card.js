@@ -24,7 +24,7 @@ const TEXT = {
     placeHint: "Toca un sensor de la lista y después el sitio del plano donde está. Los ya colocados se arrastran; si los tocas, vuelven a la lista.",
     placing: (n) => `Toca en el plano dónde está «${n}».`, allPlaced: "Todos los sensores están colocados.", floorName: "Nombre de la planta", removeFloor: "Quitar planta",
     askRemove: (n) => `¿Quitar la planta «${n}» del plano?`, tooBig: "Las imágenes ocupan demasiado. Prueba con otras más pequeñas.", badImage: "No se ha podido abrir esa imagen.", saveFailed: "No se ha podido guardar el plano.",
-    siren: "Sirena", quiet: "En reposo", addOther: "Añadir otro sensor de Home Assistant…",
+    siren: "Sirena", quiet: "En reposo", addOther: "Añadir otro sensor de Home Assistant…", cameras: "Cámaras",
     live: "En directo", goLive: "Ver en directo", liveHint: "Los sensores se actualizan al momento durante 10 minutos. Mientras tanto, la app del móvil no puede conectarse a la central.",
     openCount: (n) => (n === 1 ? "1 sensor abierto" : `${n} sensores abiertos`), allClosed: "Todo cerrado",
   },
@@ -45,7 +45,7 @@ const TEXT = {
     placeHint: "Tap a sensor in the list, then its place on the plan. Drag the placed ones; tap one to send it back to the list.",
     placing: (n) => `Tap where “${n}” is on the plan.`, allPlaced: "Every sensor has its place.", floorName: "Floor name", removeFloor: "Remove floor",
     askRemove: (n) => `Remove “${n}” from the plan?`, tooBig: "The images are too large. Try smaller ones.", badImage: "That image could not be opened.", saveFailed: "The plan could not be saved.",
-    siren: "Siren", quiet: "Quiet", addOther: "Add another Home Assistant sensor…",
+    siren: "Siren", quiet: "Quiet", addOther: "Add another Home Assistant sensor…", cameras: "Cameras",
     live: "Live", goLive: "Live view", liveHint: "Sensors update instantly for 10 minutes. Meanwhile the mobile app cannot connect to the panel.",
     openCount: (n) => (n === 1 ? "1 open sensor" : `${n} open sensors`), allClosed: "All closed",
   },
@@ -197,6 +197,14 @@ li time { color: var(--b-ink2); font-size: .8rem; text-align: right; }
 .livebar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .livebar p { flex: 1 1 220px; margin: 0; color: var(--b-ink2); font-size: .8rem; line-height: 1.4; }
 .livebar .chip[aria-pressed="true"] ha-icon { color: var(--b-bad); }
+.cams { margin: 0 0 4px; }
+.cams .top { margin-bottom: 8px; }
+.cams .top h3 { display: flex; align-items: center; gap: 6px; color: var(--b-bad); }
+.cams .top ha-icon { --mdc-icon-size: 20px; }
+.camgrid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.cam { position: relative; padding: 0; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16 / 9; box-shadow: inset 0 0 0 2px var(--b-bad); }
+.cam img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cam > span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 9px; text-align: left; font-size: .8rem; color: #fff; background: linear-gradient(transparent, #000a); }
 
 dialog { border: 0; border-radius: 20px; padding: 22px; width: min(360px, calc(100vw - 32px)); color: var(--b-ink); background: var(--card-background-color, #fff); box-shadow: 0 12px 48px #0006; }
 dialog::backdrop { background: #0008; }
@@ -256,6 +264,7 @@ class BentelAbsolutaCard extends HTMLElement {
     this._busy = null;
     this._plans = {};
     this._images = new Map();
+    this._camImgs = new Map();
     this._edit = null;
     this._main = h("div");
     this._dialog = h("dialog");
@@ -445,6 +454,62 @@ class BentelAbsolutaCard extends HTMLElement {
     }
   }
 
+  // ----------------------------------------------------------- cameras
+
+  /** Cameras to show while the alarm is going off: first the one by each
+   *  zone in alarm (nearest on the plan), then the rest of the plan's cameras. */
+  _alarmCameras(panel) {
+    const floors = this._plans[this._entry(panel)] || [];
+    const cams = [];
+    floors.forEach((f, fi) => f.items.forEach((it) => {
+      if (it.id.startsWith("camera.") && this._hass.states[it.id]) cams.push({ id: it.id, x: it.x, y: it.y, fi });
+    }));
+    const extra = (this._config?.cameras || [])
+      .filter((id) => this._hass.states[id] && !cams.some((c) => c.id === id))
+      .map((id) => ({ id }));
+    const all = [...cams, ...extra];
+    if (!all.length) return [];
+    const order = [];
+    const seen = new Set();
+    const add = (id) => { if (id && !seen.has(id)) { seen.add(id); order.push(id); } };
+    for (const z of panel.zones.filter((zz) => zz.status === "alarm")) {
+      let pos = null;
+      floors.forEach((f, fi) => f.items.forEach((it) => { if (it.id === z.device) pos = { x: it.x, y: it.y, fi }; }));
+      if (!pos) continue;
+      const near = cams.filter((c) => c.fi === pos.fi)
+        .sort((a, b) => Math.hypot(a.x - pos.x, a.y - pos.y) - Math.hypot(b.x - pos.x, b.y - pos.y))[0];
+      if (near) add(near.id);
+    }
+    for (const c of all) add(c.id);
+    return order;
+  }
+
+  _cameraTile(id) {
+    const state = this._hass.states[id];
+    const name = this._label(id);
+    const token = state?.attributes.access_token;
+    const picture = state?.attributes.entity_picture || "";
+    const src = token ? `/api/camera_proxy_stream/${id}?token=${token}` : picture;
+    let img = this._camImgs.get(id);
+    if (!img || img.dataset.src !== src) {
+      img = h("img", { alt: name, src, decoding: "async" });
+      img.dataset.src = src;
+      img.addEventListener("error", () => { if (picture && !img.src.endsWith(picture)) img.src = picture; });
+      this._camImgs.set(id, img);
+    }
+    return h("button", { class: "cam", "aria-label": name, onclick: () => this._more(id) }, img, h("span", {}, name));
+  }
+
+  _cameras(panel) {
+    const live = this._state(panel) === "triggered" || panel.zones.some((z) => z.status === "alarm");
+    if (!live) return null;
+    const ids = this._alarmCameras(panel);
+    if (!ids.length) return null;
+    return h("div", { class: "cams" },
+      h("div", { class: "top" }, h("h3", {}, icon("mdi:cctv"), this._t.cameras)),
+      h("div", { class: "camgrid" }, ids.map((id) => this._cameraTile(id))));
+  }
+
   _panel(panel) {
     const { e } = panel;
     const warnings = Number(e.warning_count?.state.state) || 0;
@@ -453,6 +518,7 @@ class BentelAbsolutaCard extends HTMLElement {
       e.installer_remote_access?.state.state === "on" && ["mdi:account-wrench", this._t.installer],
     ].filter(Boolean);
     return h("section", {}, this._hero(panel), h("div", { class: "body" },
+      this._cameras(panel),
       notes.length > 0 && h("div", {}, notes.map(([i, text]) => h("div", { class: "note" }, icon(i), text))),
       this._liveBar(panel),
       this._plan(panel),
