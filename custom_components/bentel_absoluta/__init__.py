@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
+from homeassistant.const import CONF_HOST, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -21,6 +21,7 @@ from .api import BentelAbsolutaApiClient
 from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator, sync_store
 from .frontend import async_register_card
+from .local import LocalCoordinator
 from .plan import async_register_plan, plan_store
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -54,14 +55,18 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> bool:
-    session = async_get_clientsession(hass)
-    api = BentelAbsolutaApiClient(session, entry.data[CONF_CLIENT_ID])
-    coordinator = BentelAbsolutaCoordinator(hass, entry, api)
+    coordinator: BentelAbsolutaCoordinator
+    if entry.data.get(CONF_HOST):
+        coordinator = LocalCoordinator(hass, entry)
+    else:
+        session = async_get_clientsession(hass)
+        api = BentelAbsolutaApiClient(session, entry.data[CONF_CLIENT_ID])
+        coordinator = BentelAbsolutaCoordinator(hass, entry, api)
 
     await coordinator.async_setup()
     await coordinator.async_config_entry_first_refresh()
 
-    entry.runtime_data = BentelAbsolutaData(api=api, coordinator=coordinator)
+    entry.runtime_data = BentelAbsolutaData(api=coordinator.api, coordinator=coordinator)
     # Partitions and zones hang from this device, so it has to exist first.
     panel = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,

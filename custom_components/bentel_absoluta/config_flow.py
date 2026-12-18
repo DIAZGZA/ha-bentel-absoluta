@@ -19,10 +19,12 @@ import voluptuous as vol
 from aiohttp import ClientError
 from homeassistant.config_entries import (
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     OptionsFlowWithReload,
 )
+from homeassistant.const import CONF_HOST, CONF_PORT
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -30,6 +32,7 @@ from homeassistant.helpers.selector import (
     BooleanSelector,
     NumberSelector,
     NumberSelectorConfig,
+    NumberSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -51,6 +54,7 @@ from .const import (
     CONF_SERIAL,
     CONF_SNAPSHOT_INTERVAL,
     CONF_SYNC_INTERVAL,
+    DEFAULT_LOCAL_PORT,
     DEFAULT_SNAPSHOT_INTERVAL,
     DEFAULT_SYNC_INTERVAL,
     DOMAIN,
@@ -58,6 +62,8 @@ from .const import (
     SESSION_CEILING_SNAPSHOT,
     UNREACHABLE_RETRY_DELAY,
 )
+from .itv2.client import AuthenticationFailed, ITv2Error
+from .local import async_check
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -81,6 +87,17 @@ class CannotConnect(HomeAssistantError):
 
 class InvalidAuth(HomeAssistantError):
     """Wrong serial (409 UNREACHABLE, persisting across a retry) or wrong PIN (wrongPin)."""
+
+
+async def _check_local(host: str, port: int, pin: str) -> None:
+    """Log in through the home network, without reading or changing anything."""
+    try:
+        await async_check(host, port, pin)
+    except (AuthenticationFailed, ValueError) as err:
+        # ValueError: the panel only takes PINs of 1 to 6 digits.
+        raise InvalidAuth from err
+    except (ITv2Error, TimeoutError) as err:
+        raise CannotConnect from err
 
 
 async def _bootstrap(hass: HomeAssistant, serial: str, pin: str, client_id: str) -> None:
@@ -178,12 +195,17 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         if user_input is not None:
             try:
-                await _bootstrap(
-                    self.hass,
-                    entry.data[CONF_SERIAL],
-                    user_input[CONF_PIN],
-                    entry.data[CONF_CLIENT_ID],
-                )
+                if entry.data.get(CONF_HOST):
+                    await _check_local(
+                        entry.data[CONF_HOST], entry.data[CONF_PORT], user_input[CONF_PIN]
+                    )
+                else:
+                    await _bootstrap(
+                        self.hass,
+                        entry.data[CONF_SERIAL],
+                        user_input[CONF_PIN],
+                        entry.data[CONF_CLIENT_ID],
+                    )
             except CannotConnect:
                 errors["base"] = "cannot_connect"
             except InvalidAuth:
@@ -197,6 +219,51 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
                 )
 
         return self.async_show_form(step_id="reauth_confirm", data_schema=_REAUTH_SCHEMA, errors=errors)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Switch between the home network and the cloud, keeping every entity."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            host = user_input.get(CONF_HOST, "").strip()
+            port = int(user_input[CONF_PORT])
+            # The panel takes one connection, and this entry may be using it.
+            running = entry.state is ConfigEntryState.LOADED
+            if running:
+                await self.hass.config_entries.async_unload(entry.entry_id)
+            try:
+                if host:
+                    await _check_local(host, port, entry.data[CONF_PIN])
+            except CannotConnect:
+                errors["base"] = "cannot_connect_local"
+            except InvalidAuth:
+                errors["base"] = "invalid_pin_local"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected exception during Bentel Absoluta reconfiguration")
+                errors["base"] = "unknown"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_HOST: host, CONF_PORT: port}
+                )
+            if running:
+                await self.hass.config_entries.async_setup(entry.entry_id)
+
+        shown = user_input or entry.data
+        schema = vol.Schema(
+            {
+                vol.Optional(
+                    CONF_HOST, description={"suggested_value": shown.get(CONF_HOST)}
+                ): TextSelector(),
+                vol.Required(
+                    CONF_PORT, default=shown.get(CONF_PORT, DEFAULT_LOCAL_PORT)
+                ): NumberSelector(
+                    NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
+                ),
+            }
+        )
+        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
 
     @staticmethod
     def async_get_options_flow(config_entry: ConfigEntry) -> BentelAbsolutaOptionsFlow:

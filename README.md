@@ -134,6 +134,25 @@ En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**:
 
 Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la alarma. El código no protege la exclusión de zonas.
 
+## 🏠 Conexión local (sin internet)
+
+Si tu central tiene el módulo **ABS-IP** en la misma red que Home Assistant, puedes prescindir de la nube.
+
+1. Reserva en el router la dirección IP del módulo, para que no cambie.
+2. Cierra la app del móvil y el BOSS, y espera dos minutos.
+3. **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⋮ → Reconfigurar**.
+4. Escribe la IP. El puerto es el **3064**, salvo que el instalador lo cambiara.
+
+| | Nube | Local |
+|---|---|---|
+| Necesita internet | Sí | **No** |
+| Puertas y ventanas | Cada 10 minutos | **Cada 5 segundos** |
+| Dice quién ha armado | **Sí** | No |
+
+- Para volver a la nube, entra en **Reconfigurar** y deja la IP vacía.
+- La app y el BOSS tienen prioridad. Mientras estén conectados, la alarma sale «No disponible» en Home Assistant; vuelve sola uno o dos minutos después.
+- **No abras nunca el puerto 3064 en el router:** la conexión no va cifrada. Por eso tampoco funciona si la central tiene activado el cifrado en ese puerto.
+
 ## 💡 Qué debes saber
 
 - **La central solo admite una conexión.** Mientras usas **Ver en directo**, la app del móvil no puede conectarse. Se apaga solo a los 10 minutos.
@@ -141,13 +160,15 @@ Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la 
 - **«Sin retardo»** arma todo al instante, sin tiempo de salida. En la tarjeta estándar de Home Assistant aparece como **Noche**.
 - Todavía no se distinguen sabotaje, batería baja ni corte de luz: solo el número de averías.
 - Si el instalador añade zonas a la central, aparecen solas en la siguiente lectura.
-- Usa la nube de Bentel, que no es pública ni está documentada. Puede variar según la central.
+- Sin la conexión local, usa la nube de Bentel, que no es pública ni está documentada. Puede variar según la central.
 
 ## 🆘 Ayuda
 
 Abre una [incidencia](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) con el archivo de diagnóstico. Se quitan el PIN, el código, el número de serie y el nombre, pero **sí aparecen los nombres de tus zonas**: revísalo antes de publicarlo.
 
 ## 🙏 Créditos
+
+- Conexión local: protocolo ITv2 de [valerix85/bentelalarm_for_ha](https://github.com/valerix85/bentelalarm_for_ha), licencia MIT.
 
 Parte del trabajo de **[CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta)**, que descifró la conexión con la central y creó la integración original.
 

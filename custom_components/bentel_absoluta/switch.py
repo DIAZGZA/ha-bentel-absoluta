@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -65,6 +66,11 @@ class BentelAbsolutaLiveSwitch(BentelAbsolutaEntity, SwitchEntity):
     @property
     def is_on(self) -> bool:
         return self.coordinator.live
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """On the home network the view is always live: the card hides the button."""
+        return {"always": bool(self.coordinator.entry.data.get(CONF_HOST))}
 
     async def async_turn_on(self, **kwargs) -> None:
         await self.coordinator.async_start_live()

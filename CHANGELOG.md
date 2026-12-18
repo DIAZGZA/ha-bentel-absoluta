@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.4.0 · 18/12/2026
+
+- **Nuevo: conexión local.** Home Assistant puede hablar directamente con la central por la red de casa, sin internet ni la nube de Bentel. Las puertas se leen cada 5 segundos. Se activa en **Reconfigurar**, con la dirección IP del módulo ABS-IP. Si la dejas vacía, todo sigue como hasta ahora.
+- Al cambiar de una conexión a otra se conservan el plano, los sensores y las automatizaciones.
+- **Nuevo:** en local, si la central no deja armar, el aviso dice qué zonas están abiertas.
+- El protocolo local es obra de [valerix85](https://github.com/valerix85/bentelalarm_for_ha) (licencia MIT).
+
 ## 0.3.1 · 18/12/2026
 
 - **Corregido:** «código válido» (alguien ha entrado en la central) se tomaba por un **desarmado**. La alarma podía verse desarmada unos segundos estando armada, y las automatizaciones que actúan al desarmar podían dispararse. Ahora es un aviso propio: «Código introducido».

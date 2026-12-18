@@ -16,16 +16,31 @@
         "data": {
           "pin": "PIN"
         }
+      },
+      "reconfigure": {
+        "title": "Cómo conectar con la central",
+        "description": "Con la dirección IP de la central, Home Assistant habla con ella directamente por la red de casa, sin internet. Déjala vacía para usar la nube de Bentel.",
+        "data": {
+          "host": "Dirección IP de la central (módulo ABS-IP)",
+          "port": "Puerto"
+        },
+        "data_description": {
+          "host": "Resérvala en el router para que no cambie. No abras nunca este puerto a internet: la conexión no va cifrada.",
+          "port": "3064, salvo que el instalador lo cambiara."
+        }
       }
     },
     "error": {
       "cannot_connect": "No se ha podido conectar con la central. Si la app del móvil está abierta, ciérrala y vuelve a intentarlo en un momento.",
       "invalid_auth": "La central ha rechazado el número de serie o el PIN.",
-      "unknown": "Error inesperado."
+      "unknown": "Error inesperado.",
+      "cannot_connect_local": "No se ha podido conectar con esa dirección. Cierra la app del móvil y el BOSS, revisa la IP y vuelve a intentarlo en dos minutos.",
+      "invalid_pin_local": "La central ha rechazado el PIN guardado."
     },
     "abort": {
       "already_configured": "Esta central ya está configurada.",
-      "reauth_successful": "El PIN se ha actualizado."
+      "reauth_successful": "El PIN se ha actualizado.",
+      "reconfigure_successful": "Se ha cambiado la conexión."
     }
   },
   "options": {
@@ -133,6 +148,15 @@
     },
     "code_needs_alarm_entity": {
       "message": "Hay un código configurado: desarma desde la entidad de alarma, que puede pedirlo."
+    },
+    "partly_armed": {
+      "message": "No se ha armado todo. Sigue desarmado: {partitions}."
+    },
+    "refused_open_zones": {
+      "message": "La central ha rechazado la orden. Zonas abiertas: {zones}."
+    },
+    "command_refused": {
+      "message": "La central ha rechazado la orden."
     }
   }
 }

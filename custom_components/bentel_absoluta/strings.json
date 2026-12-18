@@ -16,16 +16,31 @@
         "data": {
           "pin": "PIN"
         }
+      },
+      "reconfigure": {
+        "title": "How to reach the panel",
+        "description": "With the panel's IP address, Home Assistant talks to it directly through your home network, without the internet. Leave it empty to use Bentel's cloud.",
+        "data": {
+          "host": "IP address of the panel (ABS-IP module)",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Reserve it in the router so that it does not change. Never open this port to the internet: the connection is not encrypted.",
+          "port": "3064 unless the installer changed it."
+        }
       }
     },
     "error": {
       "cannot_connect": "Couldn't reach the panel. If it's currently connected via the mobile app, try again shortly.",
       "invalid_auth": "The serial or PIN was rejected by the panel.",
-      "unknown": "Unexpected error."
+      "unknown": "Unexpected error.",
+      "cannot_connect_local": "Couldn't connect to that address. Close the mobile app and BOSS, check the IP address and try again in two minutes.",
+      "invalid_pin_local": "The panel rejected the stored PIN."
     },
     "abort": {
       "already_configured": "This panel is already configured.",
-      "reauth_successful": "Re-authentication was successful."
+      "reauth_successful": "Re-authentication was successful.",
+      "reconfigure_successful": "The connection has been changed."
     }
   },
   "options": {
@@ -133,6 +148,15 @@
     },
     "code_needs_alarm_entity": {
       "message": "A code is set up, so disarm from the alarm entity, which can ask for it."
+    },
+    "partly_armed": {
+      "message": "Not everything was armed. Still disarmed: {partitions}."
+    },
+    "refused_open_zones": {
+      "message": "The panel refused the command. Open zones: {zones}."
+    },
+    "command_refused": {
+      "message": "The panel refused the command."
     }
   }
 }

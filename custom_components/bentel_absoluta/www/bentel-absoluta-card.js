@@ -498,7 +498,7 @@ class BentelAbsolutaCard extends HTMLElement {
   _liveBar(panel) {
     const t = this._t;
     const item = panel.e.live;
-    if (!item) return null;
+    if (!item || item.state.attributes.always) return null;
     const on = item.state.state === "on";
     return h("div", { class: "livebar" },
       h("button", { class: "chip", "aria-pressed": String(on), disabled: missing(item.state),

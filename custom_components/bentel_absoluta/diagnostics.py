@@ -7,12 +7,13 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.diagnostics import REDACTED, async_redact_data
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
 from . import BentelAbsolutaConfigEntry
 from .const import CONF_CLIENT_ID, CONF_CODE, CONF_NAME, CONF_PIN, CONF_SERIAL
 
-TO_REDACT = {CONF_PIN, CONF_CLIENT_ID, CONF_SERIAL, CONF_NAME, CONF_CODE}
+TO_REDACT = {CONF_PIN, CONF_CLIENT_ID, CONF_SERIAL, CONF_NAME, CONF_CODE, CONF_HOST}
 
 
 def _without(value: Any, secret: str) -> Any:
@@ -29,6 +30,7 @@ async def async_get_config_entry_diagnostics(
 ) -> dict[str, Any]:
     coordinator = entry.runtime_data.coordinator
     return {
+        "connection": "local" if entry.data.get(CONF_HOST) else "cloud",
         "entry_data": async_redact_data(dict(entry.data), TO_REDACT),
         "entry_options": async_redact_data(dict(entry.options), TO_REDACT),
         "coordinator_data": _without(coordinator.data, entry.data[CONF_SERIAL]),

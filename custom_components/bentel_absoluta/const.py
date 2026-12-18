@@ -10,6 +10,9 @@ CONF_SERIAL = "serial"
 CONF_PIN = "pin"
 CONF_CLIENT_ID = "client_id"
 
+# With a host in the entry, the panel is reached through the home network.
+DEFAULT_LOCAL_PORT = 3064
+
 # Optional Home Assistant code, unrelated to the panel PIN.
 CONF_CODE = "code"
 CONF_CODE_ARM = "code_arm_required"
