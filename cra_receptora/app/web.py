@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import logging
+import math
 import os
 import re
 import sqlite3
@@ -23,6 +24,8 @@ from .core import Core
 from .dc09 import key_options
 from .ha import NOTIFY_NAME, HomeAssistant
 from .phone import Phone
+from .store import ACCOUNT_FIELDS, EVENT_FIELDS, INCIDENT_FIELDS, LOG_FIELDS
+from .transfer import MAX_FILE, MIN_PASSWORD, BadFile, pack, unpack
 
 _LOGGER = logging.getLogger("cra.web")
 _STATIC = Path(__file__).parent / "static"
@@ -87,6 +90,29 @@ def _names(value: Any) -> dict[str, str]:
     return clean
 
 
+def _rows(value: Any, fields: dict[str, type], limit: int) -> list[dict[str, Any]]:
+    """Rows of an imported file, only with the columns and kinds expected."""
+    if not isinstance(value, list) or len(value) > limit:
+        raise BadFile("El histórico del archivo no es válido")
+    rows = []
+    for row in value:
+        try:
+            clean = {}
+            for name, kind in fields.items():
+                cell = row[name]
+                if kind is str:
+                    cell = _text(cell, 4000)
+                elif not (cell is None and name in ("atendida", "cerrada")):
+                    cell = kind(cell)
+                    if not math.isfinite(cell) or abs(cell) > 1e11:
+                        raise ValueError
+                clean[name] = cell
+        except (KeyError, TypeError, ValueError, OverflowError):
+            raise BadFile("El histórico del archivo no es válido") from None
+        rows.append(clean)
+    return rows
+
+
 class Web:
     def __init__(self, core: Core, ha: HomeAssistant, cameras: Cameras, phone: Phone) -> None:
         self._cameras, self._phone = cameras, phone
@@ -118,6 +144,8 @@ class Web:
         app.router.add_delete("/api/capturas", self._clear_captures)
         app.router.add_put("/api/ajustes", self._settings)
         app.router.add_post("/api/probar_movil", self._try_phone)
+        app.router.add_post("/api/exportar", self._export)
+        app.router.add_post("/api/importar", self._import)
         return app
 
     async def _run(self, func: Any, *args: Any) -> Any:
@@ -200,6 +228,18 @@ class Web:
         old = await self._run(self._store.account, account_id) if account_id else None
         if account_id and not old:
             raise _bad("Ese abonado ya no existe", 404)
+        values = self._account_values(data)
+        try:
+            account_id = await self._run(self._store.save_account, values, account_id)
+        except sqlite3.IntegrityError:
+            raise _bad("Ya hay otro abonado con ese número", 409) from None
+        if values["origen"] == "ha" or values["camaras"] or (old and (old["origen"] == "ha" or old["camaras"])):
+            await self._ha.reload()
+        await self._broadcast("abonados", {})
+        return web.json_response({"id": account_id})
+
+    def _account_values(self, data: dict[str, Any]) -> dict[str, Any]:
+        """Check an account, typed or imported. Without `clave`, the key stays as it is."""
         source = "ha" if data.get("origen") == "ha" else "ip"
         values: dict[str, Any] = {
             "nombre": _text(data.get("nombre"), 60), "origen": source, "notas": _text(data.get("notas"), 2000),
@@ -237,14 +277,7 @@ class Web:
             except ValueError:
                 raise _bad("La clave AES-128 lleva 32 cifras hexadecimales o 16 caracteres") from None
             values["clave"] = "" if set(key) == {"0"} else key
-        try:
-            account_id = await self._run(self._store.save_account, values, account_id)
-        except sqlite3.IntegrityError:
-            raise _bad("Ya hay otro abonado con ese número", 409) from None
-        if source == "ha" or values["camaras"] or (old and (old["origen"] == "ha" or old["camaras"])):
-            await self._ha.reload()
-        await self._broadcast("abonados", {})
-        return web.json_response({"id": account_id})
+        return values
 
     @staticmethod
     def _extras(data: dict[str, Any]) -> dict[str, Any]:
@@ -381,7 +414,11 @@ class Web:
         return data
 
     async def _settings(self, request: web.Request) -> web.Response:
-        data = await self._json(request)
+        await self._run(self._store.save_settings, self._setting_values(await self._json(request)))
+        self._core.settings = await self._run(self._store.settings)
+        return web.json_response(self._core.settings)
+
+    def _setting_values(self, data: dict[str, Any]) -> dict[str, Any]:
         try:
             values = {"tolerancia": int(data["tolerancia"]), "conservar_dias": int(data["conservar_dias"]),
                       "captura": bool(data["captura"]), "fibro_respuestas": bool(data.get("fibro_respuestas", self._core.settings.get("fibro_respuestas"))),
@@ -395,9 +432,103 @@ class Web:
             raise _bad("El panel se escribe como /lovelace o /mi-panel/telefono")
         if len(values["moviles"]) > 10 or not all(NOTIFY_NAME.match(m) for m in values["moviles"]):
             raise _bad("El móvil se escribe como mobile_app_nombre")
-        await self._run(self._store.save_settings, values)
-        self._core.settings = await self._run(self._store.settings)
-        return web.json_response(self._core.settings)
+        return values
+
+    # ── moving to another receiver ──
+    async def _export(self, request: web.Request) -> web.Response:
+        data = await self._json(request)
+        password = str(data.get("contrasena") or "")
+        if password and len(password) < MIN_PASSWORD:
+            raise _bad(f"La contraseña lleva al menos {MIN_PASSWORD} caracteres")
+        accounts = []
+        for account in await self._run(self._store.accounts):
+            row = {k: account[k] for k in ACCOUNT_FIELDS}
+            if not password and row.pop("clave"):
+                row["falta_clave"] = True
+            accounts.append(row)
+        settings = dict(self._core.settings)
+        if not password:
+            settings.pop("clave_telefono", None)
+        content = {"version": 1, "fecha": time.time(), "abonados": accounts, "ajustes": settings}
+        if data.get("historico"):
+            content |= await self._run(self._store.history)
+        raw = await asyncio.to_thread(pack, content, password)
+        if len(raw) > MAX_FILE:
+            raise _bad("El histórico ocupa demasiado: exporta sin él")
+        return web.Response(body=raw, content_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="cra-{time.strftime("%Y-%m-%d")}.cra"'})
+
+    async def _import(self, request: web.Request) -> web.Response:
+        """Without `aplicar`, only tells what it would do."""
+        fields: dict[str, bytes] = {}
+        try:
+            async for part in await request.multipart():
+                body = bytearray()
+                while chunk := await part.read_chunk(64 * 1024):
+                    body += chunk
+                    if len(body) > MAX_FILE:
+                        raise _bad("El archivo ocupa demasiado")
+                if part.name in ("archivo", "contrasena", "aplicar"):
+                    fields[part.name] = bytes(body)
+        except (ValueError, AssertionError, AttributeError):
+            raise _bad("Petición no válida") from None
+        try:
+            data = await asyncio.to_thread(unpack, fields.get("archivo", b""), fields.get("contrasena", b"").decode("utf-8", "replace"))
+            accounts, without_key = self._imported_accounts(data["abonados"])
+            settings = self._imported_settings(data.get("ajustes"))
+            history = await asyncio.to_thread(self._imported_history, data)
+        except BadFile as err:
+            raise _bad(str(err)) from None
+        here = {a["numero"]: a for a in await self._run(self._store.accounts)}
+        fresh = await self._run(self._store.missing_history, history)
+        summary = {
+            "nuevos": sum(a["numero"] not in here for a in accounts), "cambiados": sum(a["numero"] in here for a in accounts),
+            "eventos": len(fresh["eventos"]), "incidencias": len(fresh["incidencias"]),
+            "sin_clave": [f"{a['numero']} {a['nombre']}" for a in accounts
+                          if a["numero"] in without_key and not here.get(a["numero"], {}).get("clave")],
+        }
+        if fields.get("aplicar") == b"1":
+            await self._run(self._store.bring_in, accounts, settings, history)
+            self._core.settings = await self._run(self._store.settings)
+            await self._ha.reload()
+            await self._broadcast("abonados", {})
+        return web.json_response(summary)
+
+    def _imported_accounts(self, rows: list[Any]) -> tuple[list[dict[str, Any]], set[str]]:
+        accounts, without_key = {}, set()
+        for row in rows:
+            if not isinstance(row, dict):
+                raise BadFile("La lista de abonados del archivo no es válida")
+            try:
+                values = self._account_values({**row, "quitar_clave": "clave" in row and not row["clave"]})
+            except web.HTTPException as err:
+                raise BadFile(f"Abonado «{_text(row.get('nombre'), 60)}»: {json.loads(err.text)['error']}") from None
+            if row.get("falta_clave"):
+                without_key.add(values["numero"])
+            accounts[values["numero"]] = values
+        return list(accounts.values()), without_key
+
+    def _imported_settings(self, saved: Any) -> dict[str, Any]:
+        if not isinstance(saved, dict):
+            raise BadFile("Los ajustes del archivo no son válidos")
+        try:
+            # The experiments with Fibro are never switched on by a file.
+            values = self._setting_values({**saved, "captura": False, "fibro_respuestas": False})
+        except web.HTTPException as err:
+            raise BadFile(f"Ajustes: {json.loads(err.text)['error']}") from None
+        if re.fullmatch(r"[0-9a-f]{24}", str(saved.get("clave_telefono", ""))):
+            values["clave_telefono"] = saved["clave_telefono"]
+        return values
+
+    @staticmethod
+    def _imported_history(data: dict[str, Any]) -> dict[str, Any]:
+        raw = data.get("incidencias") or []
+        incidents = _rows(raw, INCIDENT_FIELDS, 200_000)
+        for incident, row in zip(incidents, raw, strict=True):
+            if incident["tipo"] not in ("alarma", "conexion", "averia") or incident["estado"] not in ("abierta", "atendida", "cerrada"):
+                raise BadFile("El histórico del archivo no es válido")
+            incident["bitacora"] = _rows(row.get("bitacora") or [], LOG_FIELDS, 10_000)
+        return {"eventos": _rows(data.get("eventos") or [], EVENT_FIELDS, 300_000), "incidencias": incidents}
 
     async def _try_phone(self, request: web.Request) -> web.Response:
         phone = str((await self._json(request)).get("movil", "")).strip().removeprefix("notify.")

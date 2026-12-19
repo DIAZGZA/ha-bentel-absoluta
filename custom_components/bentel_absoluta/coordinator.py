@@ -129,6 +129,11 @@ def sync_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
     return Store(hass, _STORE_VERSION, f"{DOMAIN}_{entry_id}_sync")
 
 
+def cleared_store(hass: HomeAssistant, entry_id: str) -> Store[dict[str, Any]]:
+    """Remembers the notifications removed from the list."""
+    return Store(hass, _STORE_VERSION, f"{DOMAIN}_{entry_id}_cleared", private=True)
+
+
 class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     """Coordinator holding the merged main/settings/status/scenario/alarm
     page data, refreshed per the two-tier design above."""
@@ -158,6 +163,8 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._live_until: float | None = None
         self._live_task: asyncio.Task[None] | None = None
         self.recent_events: list[dict[str, Any]] = []
+        self._cleared: list[dict[str, Any]] = []
+        self._cleared_store = cleared_store(hass, entry.entry_id)
         self._store = sync_store(hass, entry.entry_id)
         self._last_synchronize_id = 0
         self._synchronize_baseline_set = False
@@ -174,6 +181,25 @@ class BentelAbsolutaCoordinator(DataUpdateCoordinator[dict[str, Any]]):
     def event_signal(self) -> str:
         """Dispatcher signal with each new panel notification."""
         return f"{DOMAIN}_{self.entry.entry_id}_event"
+
+    async def async_load_cleared(self) -> None:
+        self._cleared = (await self._cleared_store.async_load() or {}).get("events", [])
+
+    @property
+    def shown_events(self) -> list[dict[str, Any]]:
+        """The recent notifications, newest first, up to the last ones cleared."""
+        for position, event in enumerate(self.recent_events):
+            if event in self._cleared:
+                return self.recent_events[:position]
+        return self.recent_events
+
+    async def async_clear_events(self) -> None:
+        """Empty the list shown here. The panel keeps its own log."""
+        if not self.recent_events:
+            return
+        self._cleared = list(self.recent_events)
+        await self._cleared_store.async_save({"events": self._cleared})
+        self.async_update_listeners()
 
     @property
     def tier1_failures(self) -> int:

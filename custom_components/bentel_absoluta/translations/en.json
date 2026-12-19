@@ -144,6 +144,12 @@
     "button": {
       "read_now": {
         "name": "Read panel now"
+      },
+      "clear_events": {
+        "name": "Clear notifications"
+      },
+      "clear_alarm_memory": {
+        "name": "Clear alarm memory"
       }
     },
     "event": {
@@ -209,6 +215,9 @@
     },
     "command_refused": {
       "message": "The panel refused the command."
+    },
+    "alarm_in_progress": {
+      "message": "An alarm is in progress. Disarm before clearing the alarm memory."
     }
   }
 }

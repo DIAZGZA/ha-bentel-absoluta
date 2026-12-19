@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.7.0 · 19/12/2026
+
+- **Nuevo: «Borrar avisos».** Vacía la lista de últimos avisos de la tarjeta. También es un botón (`button`) para tus automatizaciones. Solo los quita de Home Assistant: la central conserva su historial.
+- **Nuevo: «Borrar memoria de alarma»**, con la conexión local. Pide a la central que olvide las zonas que saltaron. No funciona mientras hay una alarma en curso: antes hay que desarmar. Por la nube no está disponible.
+- **Nueva guía** paso a paso: [el plano de tu vivienda y las cámaras](https://github.com/DIAZGZA/ha-bentel-absoluta/blob/main/docs/PLANO-Y-CAMARAS.md).
+- **Corregido:** al vaciar el código para desarmar en Opciones, se conservaba el anterior y no se podía quitar. Fallaba desde la 0.6.0.
+
 ## 0.6.0 · 18/12/2026
 
 - **Nuevo: grabar al saltar la alarma.** Cuando una zona entra en alarma, Home Assistant **graba la cámara** que le hayas asignado y guarda el vídeo.

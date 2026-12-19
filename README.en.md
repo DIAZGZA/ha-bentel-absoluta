@@ -47,7 +47,7 @@ A prioritised alarm queue with an action plan, contacts, cameras, voice and supe
 2. Press **Start** and turn on **Show in sidebar**.
 3. Open **CRA**, add your first subscriber and run a drill (**Simulacro**).
 
-**Already installed from HA-CRA-Alarmas?** It keeps working, but new versions will be published here. Home Assistant treats them as two different apps: your data does not move by itself, and both use the same ports, so stop the old one before starting the new one.
+**Already installed from HA-CRA-Alarmas?** It keeps working, but new versions will be published here. Home Assistant treats them as two different apps: move your data with **Ajustes → Exportar / Importar** (version 0.5.0 or later in both). They use the same ports, so stop the old one before starting the new one.
 
 SIA DC-09 and phone-line reception have only been tested with a simulated panel and a real Asterisk. Fibro is experimental: events are read but cannot be acknowledged to the panel.
 

@@ -1,5 +1,11 @@
 # Cambios
 
+## 0.5.0
+
+- **Nuevo: exportar e importar los datos**, en **Ajustes**. Pasa a otra receptora los abonados, con sus contactos, cámaras y claves, los ajustes y, si quieres, el histórico. Las fotos no se incluyen.
+- El archivo va cifrado con la contraseña que elijas. Sin contraseña, no lleva las claves de cifrado.
+- Antes de importar te dice qué va a cambiar, y puedes repetirlo sin duplicar nada.
+
 ## 0.4.3
 
 - Bentel Absoluta: **un código válido ya no se apunta como desarmado**. Sale como «Acceso de usuario» y no cambia el estado de la alarma.

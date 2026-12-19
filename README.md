@@ -37,7 +37,7 @@
 | **Qué es** | Integración, se instala con HACS | Aplicación (antes «complemento») |
 | **Qué necesitas** | HACS y Home Assistant 2026.10 o posterior | Home Assistant OS |
 | **Carpeta** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) |
-| **Manual** | [Abrir](docs/BENTEL.md) | [Abrir](cra_receptora/DOCS.md) |
+| **Manual** | [Abrir](docs/BENTEL.md) · [Plano y cámaras](docs/PLANO-Y-CAMARAS.md) | [Abrir](cra_receptora/DOCS.md) |
 | **Instalar** | [![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Instalar CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
 
 Son independientes: puedes instalar solo uno.
@@ -78,7 +78,9 @@ Son independientes: puedes instalar solo uno.
 
 </details>
 
-📖 El plano, las grabaciones, la conexión local y las automatizaciones están en el **[manual de Bentel Absoluta](docs/BENTEL.md)**.
+🗺️ **[Guía: poner el plano de tu vivienda y las cámaras](docs/PLANO-Y-CAMARAS.md)**, paso a paso y con imágenes.
+
+📖 Las grabaciones, la conexión local y las automatizaciones están en el **[manual de Bentel Absoluta](docs/BENTEL.md)**.
 
 ## 🚨 CRA Receptora
 
@@ -131,7 +133,7 @@ Nunca arma ni desarma una central.
 
 La que tienes sigue funcionando, pero las versiones nuevas saldrán aquí. Home Assistant las trata como dos aplicaciones distintas:
 
-- Los abonados, los contactos y el histórico **no pasan solos** a la nueva. Apúntalos antes de cambiar.
+- Los datos no pasan solos: usa **Ajustes → Exportar** en la anterior e **Importar** en la nueva. [Cómo se hace](cra_receptora/DOCS.md#pasar-los-datos-a-otra-receptora). Las dos necesitan la versión 0.5.0 o posterior.
 - Para la anterior antes de iniciar la nueva, porque usan los mismos puertos.
 - No desinstales la anterior hasta comprobar que la nueva recibe las señales.
 

@@ -100,6 +100,8 @@ Antes de armar, te avisa si hay algo abierto.
 
 ## 🗺️ El plano de tu casa
 
+👉 Paso a paso y con imágenes, en la **[guía del plano y las cámaras](PLANO-Y-CAMARAS.md)**.
+
 1. En la tarjeta, pulsa **Añadir el plano de la casa → Añadir imágenes** y elige una imagen por planta (PNG, JPG, WebP o SVG). El nombre del archivo será el de la planta.
 2. Toca un sensor, el **teclado** o la **sirena** en la lista y después su sitio en el plano. Puedes poner varias sirenas.
    - Con **Añadir otro sensor de Home Assistant** buscas los de otras marcas: puertas, humo, inundación, cámaras, luces, persianas o cerraduras.
@@ -119,6 +121,17 @@ Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo
 🎥 **Grabar al saltar la alarma.** Además de verlas, Home Assistant puede **grabar** la cámara de la zona que salta y enviar el vídeo. Lo configuras en [Opciones](#️-opciones).
 
 🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
+
+## 🧹 Borrar avisos y alarmas
+
+<p align="center"><img src="guia/avisos.png" alt="Lista de últimos avisos con los botones para borrar" width="720"></p>
+
+| Botón | Qué hace | Conexión |
+|---|---|---|
+| **Borrar avisos** | Vacía la lista en Home Assistant. La central conserva su historial | Nube y local |
+| **Borrar memoria de alarma** | Pide a la central que olvide las zonas que saltaron. Antes hay que desarmar | Solo local |
+
+Los dos preguntan antes y no arman ni desarman nada. También están como botones del dispositivo, para usarlos en automatizaciones.
 
 ## 🔔 Automatizaciones
 

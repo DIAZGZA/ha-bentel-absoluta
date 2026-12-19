@@ -74,6 +74,13 @@ DEFAULTS: dict[str, Any] = {
 ACCOUNT_FIELDS = ("numero", "nombre", "origen", "clave", "supervision", "entidades", "bentel",
                   "zonas", "usuarios", "areas", "notas", "en_prueba", *NEW_COLUMNS)
 _JSON_FIELDS = ("entidades", "zonas", "usuarios", "areas", "camaras", "contactos")
+# What goes into the file that moves the data to another receiver.
+EVENT_FIELDS = {"ts": float, "numero": str, "nombre": str, "protocolo": str, "codigo": str, "texto": str, "categoria": str,
+                "fin": int, "area": str, "zona": str, "usuario": str, "ip": str, "crudo": str, "prueba": int}
+INCIDENT_FIELDS = {"numero": str, "nombre": str, "tipo": str, "texto": str, "estado": str, "abierta": float, "ultimo": float,
+                   "avisos": int, "atendida": float, "atendida_por": str, "cerrada": float, "cerrada_por": str,
+                   "resultado": str, "notas": str, "prueba": int}
+LOG_FIELDS = {"ts": float, "quien": str, "tipo": str, "texto": str}
 MAX_CAPTURES = 4000
 MAX_UNKNOWN = 100
 MAX_EVENTS = 200_000
@@ -222,7 +229,7 @@ class Store:
 
     def incidents(self, closed: bool = False) -> list[dict[str, Any]]:
         if closed:
-            return self._all("SELECT * FROM incidencias WHERE estado='cerrada' ORDER BY id DESC LIMIT 100")
+            return self._all("SELECT * FROM incidencias WHERE estado='cerrada' ORDER BY abierta DESC LIMIT 100")
         return self._all("SELECT * FROM incidencias WHERE estado!='cerrada' ORDER BY id")
 
     def incident(self, incident_id: int) -> dict[str, Any] | None:
@@ -271,8 +278,8 @@ class Store:
             "bitacora": self._all("SELECT * FROM bitacora WHERE incidencia_id=? ORDER BY id", incident_id),
             "fotos": self.photos([incident_id]).get(incident_id, []),
             "anteriores": self._all(
-                "SELECT id,tipo,texto,abierta,resultado FROM incidencias WHERE abonado_id=? AND id<? AND prueba=0 "
-                "AND tipo='alarma' ORDER BY id DESC LIMIT 5", incident["abonado_id"], incident_id),
+                "SELECT id,tipo,texto,abierta,resultado FROM incidencias WHERE abonado_id=? AND abierta<? AND prueba=0 "
+                "AND tipo='alarma' ORDER BY abierta DESC LIMIT 5", incident["abonado_id"], incident["abierta"]),
         }
 
     def attend(self, incident_id: int, who: str) -> dict[str, Any] | None:
@@ -290,6 +297,54 @@ class Store:
         if done.rowcount:
             self.log(incident_id, who, "estado", "Cierra la incidencia")
         return self.incident(incident_id)
+
+    # ── moving to another receiver ──
+    def history(self) -> dict[str, list[dict[str, Any]]]:
+        """Signals and incidents. The photos stay: they would not fit."""
+        incidents = self._all("SELECT * FROM incidencias ORDER BY id")
+        logs: dict[int, list[dict[str, Any]]] = {}
+        for row in self._all(f"SELECT incidencia_id,{','.join(LOG_FIELDS)} FROM bitacora ORDER BY id"):
+            logs.setdefault(row.pop("incidencia_id"), []).append(row)
+        return {
+            "eventos": self._all(f"SELECT {','.join(EVENT_FIELDS)} FROM eventos ORDER BY id"),
+            "incidencias": [{**{k: i[k] for k in INCIDENT_FIELDS}, "bitacora": logs.get(i["id"], [])} for i in incidents],
+        }
+
+    def missing_history(self, history: dict[str, list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
+        """What is not here yet, so that the same file can be imported twice."""
+        event_key = ("ts", "numero", "codigo", "fin")
+        events = {tuple(r.values()) for r in self._all(f"SELECT {','.join(event_key)} FROM eventos")}
+        incidents = {tuple(r.values()) for r in self._all("SELECT abierta,numero,tipo FROM incidencias")}
+        return {
+            "eventos": [e for e in history["eventos"] if tuple(e[k] for k in event_key) not in events],
+            "incidencias": [i for i in history["incidencias"] if (i["abierta"], i["numero"], i["tipo"]) not in incidents],
+        }
+
+    def bring_in(self, accounts: list[dict[str, Any]], settings: dict[str, Any],
+                 history: dict[str, list[dict[str, Any]]]) -> None:
+        """All or nothing: it runs inside one transaction. Nothing already here is removed."""
+        ids = {r["numero"]: r["id"] for r in self._all("SELECT id,numero FROM abonados")}
+        for values in accounts:
+            ids[values["numero"]] = self.save_account(values, ids.get(values["numero"]))
+        self.save_settings(settings)
+        history = self.missing_history(history)
+        if history["eventos"]:
+            # The log is read by id, so the old signals have to go before the new ones.
+            cols = f"abonado_id,{','.join(EVENT_FIELDS)}"
+            self._db.execute("DROP TABLE IF EXISTS temp.mezcla")
+            self._db.execute(f"CREATE TEMP TABLE mezcla AS SELECT {cols} FROM eventos ORDER BY id")
+            self._db.executemany(
+                f"INSERT INTO mezcla({cols}) VALUES({','.join('?' * (len(EVENT_FIELDS) + 1))})",
+                [(ids.get(e["numero"]), *(e[k] for k in EVENT_FIELDS)) for e in history["eventos"]])
+            self._db.execute("DELETE FROM eventos")
+            self._db.execute(f"INSERT INTO eventos({cols}) SELECT {cols} FROM mezcla ORDER BY ts, rowid")
+            self._db.execute("DROP TABLE temp.mezcla")
+        for incident in history["incidencias"]:
+            cur = self._db.execute(
+                f"INSERT INTO incidencias(abonado_id,{','.join(INCIDENT_FIELDS)}) VALUES({','.join('?' * (len(INCIDENT_FIELDS) + 1))})",
+                (ids.get(incident["numero"], 0), *(incident[k] for k in INCIDENT_FIELDS)))
+            self._db.executemany("INSERT INTO bitacora(incidencia_id,ts,quien,tipo,texto) VALUES(?,?,?,?,?)",
+                                 [(cur.lastrowid, *(line[k] for k in LOG_FIELDS)) for line in incident["bitacora"]])
 
     # ── unknown senders and raw captures ──
     def unknown(self, number: str, ip: str, protocol: str, reason: str) -> None:

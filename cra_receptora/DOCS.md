@@ -235,6 +235,26 @@ El archivo de **Descargar capturas** no lleva direcciones IP, pero puede llevar 
 
 Todo queda en Home Assistant y entra en sus copias de seguridad, incluidas las claves de cifrado, las direcciones y los teléfonos de los contactos. Guarda esas copias en un lugar seguro.
 
+### Pasar los datos a otra receptora
+
+Sirve para cambiar de equipo, o para pasar de la aplicación del antiguo repositorio HA-CRA-Alarmas a la de ha-bentel-absoluta. Las dos tienen que estar en la versión 0.5.0 o posterior. Hazlo desde el navegador de un ordenador: la app del móvil puede no descargar el archivo.
+
+1. En la receptora antigua, abre **Ajustes → Exportar**, pon una contraseña y descarga el archivo.
+2. **Para la antigua.** Las dos usan los mismos puertos y no pueden estar en marcha a la vez.
+3. Inicia la nueva, abre **Ajustes → Importar**, elige el archivo y escribe la contraseña.
+4. Lee el resumen y acepta.
+5. Haz un simulacro y comprueba que llegan las señales. Después puedes desinstalar la antigua y borrar el archivo.
+
+<img src="https://raw.githubusercontent.com/DIAZGZA/ha-bentel-absoluta/main/docs/cra/traspaso.png" alt="Exportar e importar en la pestaña Ajustes" width="760">
+
+- Si un abonado ya existe con el mismo número, **se cambia por el del archivo**. Los demás no se tocan.
+- Los ajustes se sustituyen por los del archivo, salvo la escucha Fibro, que queda apagada.
+- Las fotos no se pasan.
+- Si exportas **sin contraseña**, el archivo no lleva las claves de cifrado y tendrás que escribirlas de nuevo. Hasta entonces, esos abonados aceptan señales sin cifrar.
+
+> [!CAUTION]
+> El archivo lleva direcciones y teléfonos. Bórralo cuando termines.
+
 ## 💬 Ayuda
 
 Si algo falla, abre un aviso en [GitHub](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) con lo que salga en la pestaña **Registro**. Quita antes claves, teléfonos, direcciones y números de abonado.

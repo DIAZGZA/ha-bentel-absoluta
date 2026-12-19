@@ -131,6 +131,7 @@ dl.ficha { margin: 0; }
 dt { color: var(--tenue); }
 dd { margin: 0; overflow-wrap: anywhere; }
 .estrecho { max-width: 680px; }
+.ficha + .bloque { margin-top: 24px; }
 #aviso { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--tinta); color: var(--fondo); padding: 12px 18px; border-radius: 8px; max-width: calc(100vw - 32px); z-index: 10; }
 
 @media (max-width: 900px) { .mesa { grid-template-columns: minmax(0, 1fr); } }

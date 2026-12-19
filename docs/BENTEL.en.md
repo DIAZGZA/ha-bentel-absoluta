@@ -50,6 +50,10 @@ type: custom:bentel-absoluta-card
 
 To set up the plan, press **Add your floor plan → Add images**, choose one image per floor, then tap each sensor and its place. The plan stays in your Home Assistant and only signed-in users can see it.
 
+## 🧹 Clearing notifications and alarms
+
+**Clear notifications** empties the list in Home Assistant; the panel keeps its own log. **Clear alarm memory**, only with the local connection, asks the panel to forget which zones went off. Disarm first. Neither arms nor disarms anything.
+
 ## 🏠 Local connection (no internet)
 
 If the panel's **ABS-IP** module is on the same network as Home Assistant, the cloud is not needed: close the mobile app and BOSS, wait two minutes, then go to **Settings → Devices & services → Bentel Absoluta → ⋮ → Reconfigure** and enter its IP address (port **3064**). Zones are read every 5 seconds. Leave the address empty to go back to the cloud.

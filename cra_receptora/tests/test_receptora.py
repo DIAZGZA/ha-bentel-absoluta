@@ -1,6 +1,7 @@
 """Protocol, storage and network tests. Run: python -m pytest cra_receptora/tests"""
 
 import asyncio
+import json
 import sys
 import time
 from datetime import datetime, timedelta, timezone
@@ -9,9 +10,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
-from app import codes, dc09, fibro  # noqa: E402
+from app import codes, dc09, fibro, transfer  # noqa: E402
 from app.core import Core, TcpReceiver, UdpReceiver  # noqa: E402
-from app.store import Store  # noqa: E402
+from app.store import INCIDENT_FIELDS, Store  # noqa: E402
 
 KEY = "00112233445566778899AABBCCDDEEFF"
 
@@ -743,3 +744,112 @@ def test_a_valid_code_in_a_bentel_is_not_a_disarm(tmp_path):
             assert "desarmado" in [e["categoria"] for e in await box.events()]
             assert (await box.store.run(box.store.account, box.id))["armado"] == "desarmado"
     asyncio.run(go())
+
+
+# ── moving the data to another receiver ──
+PASSWORD = "una contraseña larga"
+
+
+async def moved(tmp_path, name, steps):
+    """Run `steps(box, post)` against the real web page of a receiver."""
+    from aiohttp import ClientSession, FormData, web
+
+    from app.cameras import Cameras
+    from app.ha import HomeAssistant
+    from app.phone import Phone
+    from app.web import Web
+
+    folder = tmp_path / name
+    folder.mkdir()
+    async with Box(folder, clave=KEY) as box:
+        ha = HomeAssistant(box.core)
+        runner = web.AppRunner(Web(box.core, ha, Cameras(box.core, ha, folder / "fotos"), Phone(box.core)).app())
+        await runner.setup()
+        await web.TCPSite(runner, "127.0.0.1", 0).start()
+        async with ClientSession(f"http://127.0.0.1:{runner.addresses[0][1]}", headers={"X-CRA": "1"}) as session:
+            async def post(path, **data):
+                if path == "exportar":
+                    body = {"json": data}
+                else:
+                    form = FormData()
+                    for key, value in data.items():
+                        form.add_field(key, value, **({"filename": "a.cra"} if key == "archivo" else {}))
+                    body = {"data": form}
+                async with session.post(f"/api/{path}", **body) as reply:
+                    raw = await reply.read()
+                    return reply.status, raw if reply.content_type == "application/octet-stream" else json.loads(raw)
+            result = await steps(box, post)
+        await runner.cleanup()
+        return result
+
+
+def test_move_to_another_receiver(tmp_path, monkeypatch):
+    monkeypatch.setenv("CRA_DEV", "1")
+
+    async def old(box, post):
+        store = box.core.store
+        await store.run(store.save_account, {**account(numero="77", nombre="Taller", clave=""), "contactos": [
+            {"nombre": "Ana", "telefono": "600 000 000", "nota": ""}], "camaras": {"camera.taller": ["1"]}})
+        await box.core.emit((await store.run(store.accounts))[0], codes.Event("BA", "Robo", codes.ALARMA, zone="3"), "SIA")
+        incident = (await store.run(store.incidents))[0]
+        await store.run(store.log, incident["id"], "Ana", "nota", "Todo en orden")
+        await store.run(store.close_incident, incident["id"], "Ana", "falsa", "")
+        assert (await post("exportar", contrasena="corta"))[0] == 400
+        _, full = await post("exportar", contrasena=PASSWORD, historico=True)
+        _, plain = await post("exportar", contrasena="", historico=True)
+        assert KEY.encode() not in full and KEY not in json.dumps(transfer.unpack(plain))
+        return full, plain, await store.run(store.history), await store.run(store.accounts), box.core.settings
+
+    full, plain, history, accounts, settings = asyncio.run(moved(tmp_path, "vieja", old))
+
+    async def new(box, post):
+        store = box.core.store
+        await store.run(store.delete_account, 1)
+        for wrong in ("", "otra cualquiera"):
+            assert (await post("importar", archivo=full, contrasena=wrong, aplicar="1"))[0] == 400
+        for junk in (b"", b"hola", full[:-5], plain[:-5]):
+            assert (await post("importar", archivo=junk, contrasena=PASSWORD, aplicar="1"))[0] == 400
+        await box.core.emit(await store.run(store.account, await store.run(store.save_account, account(numero="99"))),
+                            codes.Event("RP", "Prueba", "prueba"), "SIA")
+        status, summary = await post("importar", archivo=full, contrasena=PASSWORD, aplicar="0")
+        assert status == 200 and summary["nuevos"] == 2 and summary["eventos"] == len(history["eventos"])
+        assert [a["numero"] for a in await store.run(store.accounts)] == ["99"]  # only asked
+        # A file without keys says so, and does not pretend that the account is protected.
+        assert len((await post("importar", archivo=plain, aplicar="0"))[1]["sin_clave"]) == 1
+        for _ in range(2):  # twice gives the same as once
+            assert (await post("importar", archivo=full, contrasena=PASSWORD, aplicar="1"))[0] == 200
+        status, summary = await post("importar", archivo=plain, aplicar="1")
+        assert summary == {"nuevos": 0, "cambiados": 2, "eventos": 0, "incidencias": 0, "sin_clave": []}
+        got = {a["numero"]: a for a in await store.run(store.accounts)}
+        for a in accounts:
+            for field in ("nombre", "clave", "contactos", "camaras", "zonas", "supervision"):
+                assert got[a["numero"]][field] == a[field], field
+        events = await store.run(store.events)
+        assert len(events) == len(history["eventos"]) + 1
+        assert [e["ts"] for e in events] == sorted((e["ts"] for e in events), reverse=True)
+        alarm = next(e for e in events if e["texto"] == "Robo")
+        assert alarm["abonado_id"] == got[alarm["numero"]]["id"]
+        closed = (await store.run(store.incidents, True))[0]
+        record = await store.run(store.record, closed["id"])
+        assert record["abonado"]["numero"] == alarm["numero"] and record["bitacora"][0]["texto"] == "Todo en orden"
+        assert box.core.settings["clave_telefono"] == settings["clave_telefono"]
+
+    asyncio.run(moved(tmp_path, "nueva", new))
+
+
+@pytest.mark.parametrize("change", [
+    {"abonados": [{"numero": "1"}]}, {"abonados": ["x"]}, {"ajustes": None}, {"ajustes": {"tolerancia": "x"}},
+    {"eventos": [{"ts": 1}]}, {"eventos": {"a": 1}}, {"version": 2},
+    {"incidencias": [dict.fromkeys(INCIDENT_FIELDS, 1)]},
+])
+def test_wrong_file_changes_nothing(tmp_path, monkeypatch, change):
+    monkeypatch.setenv("CRA_DEV", "1")
+
+    async def steps(box, post):
+        good = {"version": 1, "abonados": [account(numero="55")], "ajustes": box.core.settings}
+        assert (await post("importar", archivo=transfer.pack(good), aplicar="0"))[0] == 200
+        status, reply = await post("importar", archivo=transfer.pack({**good, **change}), aplicar="1")
+        assert status == 400 and reply["error"]
+        assert len(await box.core.store.run(box.core.store.accounts)) == 1
+
+    asyncio.run(moved(tmp_path, "una", steps))

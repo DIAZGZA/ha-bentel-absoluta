@@ -8,6 +8,12 @@
     "button": {
       "read_now": {
         "default": "mdi:refresh"
+      },
+      "clear_events": {
+        "default": "mdi:playlist-remove"
+      },
+      "clear_alarm_memory": {
+        "default": "mdi:bell-cancel-outline"
       }
     },
     "event": {

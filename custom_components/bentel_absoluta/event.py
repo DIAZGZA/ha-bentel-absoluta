@@ -52,4 +52,4 @@ class BentelAbsolutaEvents(BentelAbsolutaEntity, EventEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return {"recent": self.coordinator.recent_events}
+        return {"recent": self.coordinator.shown_events}

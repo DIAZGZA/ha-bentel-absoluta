@@ -424,7 +424,60 @@ function verAjustes() {
       h("label", {}, "Días que se guardan señales y fotos", h("input", { name: "dias", type: "number", min: 7, max: 3650, value: a.conservar_dias }))),
     h("div", { class: "acciones" }, h("button", {}, "Guardar"),
       a.moviles.map((m) => boton(`Probar ${m}`, accion(() => api("probar_movil", "POST", { movil: m }).then(() => avisar("Aviso de prueba enviado"))), "suave"))));
-  return [f];
+  return [f, verTraspaso()];
+}
+/* Moving the data to another receiver. */
+function verTraspaso() {
+  const mandar = async (ruta, cuerpo, cabeceras = {}) => {
+    let r;
+    try { r = await fetch("api/" + ruta, { method: "POST", headers: { "X-CRA": "1", ...cabeceras }, body: cuerpo }); }
+    catch { throw new Error("La receptora no responde"); }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `La receptora ha contestado con un error (${r.status})`);
+    return r;
+  };
+  const secreto = (name) => h("input", { name, type: "password", autocomplete: "new-password" });
+  const exportar = h("form", { class: "ficha", onsubmit: enviar(async () => {
+      const clave = exportar.clave.value;
+      if (clave !== exportar.otra.value) throw new Error("Las dos contraseñas no son iguales");
+      if (!clave && !confirm("Sin contraseña, cualquiera que tenga el archivo verá direcciones, teléfonos y contactos. Tampoco llevará las claves de cifrado. ¿Seguir?")) return;
+      const b = exportar.querySelector("button"); b.disabled = true;
+      try {
+        const r = await mandar("exportar", JSON.stringify({ contrasena: clave, historico: exportar.historico.checked }), { "Content-Type": "application/json" });
+        const url = URL.createObjectURL(await r.blob()), nombre = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "");
+        const a = h("a", { href: url, download: nombre ? nombre[1] : "cra.cra" });
+        document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+        exportar.clave.value = exportar.otra.value = ""; avisar("Archivo descargado");
+      } finally { b.disabled = false; }
+    }) },
+    h("h3", {}, "Exportar"),
+    h("p", {}, "Guarda en un archivo los abonados, sus contactos, cámaras y claves, y los ajustes."),
+    h("label", {}, "Contraseña del archivo", secreto("clave"), h("small", {}, "Al menos 8 caracteres. Sin ella no se puede abrir: apúntala.")),
+    h("label", {}, "Repite la contraseña", secreto("otra")),
+    h("label", { class: "marca" }, h("input", { type: "checkbox", name: "historico", checked: true }), " Incluir el histórico de señales e incidencias (sin fotos)"),
+    h("div", { class: "acciones" }, h("button", {}, "Exportar")));
+  const importar = h("form", { class: "ficha", onsubmit: enviar(async () => {
+      const archivo = importar.archivo.files[0];
+      if (!archivo) throw new Error("Elige el archivo");
+      const pedir = (aplicar) => {
+        const d = new FormData(); d.append("archivo", archivo); d.append("contrasena", importar.clave.value); d.append("aplicar", aplicar);
+        return mandar("importar", d).then((r) => r.json());
+      };
+      const b = importar.querySelector("button"); b.disabled = true;
+      try {
+        const que = await pedir("0");
+        const texto = `Abonados nuevos: ${que.nuevos}\nAbonados que se cambian por los del archivo: ${que.cambiados}\nSeñales: ${que.eventos}\nIncidencias: ${que.incidencias}\n\nLos ajustes se cambian por los del archivo. No se borra nada más.`
+          + (que.sin_clave.length ? `\n\nEl archivo no lleva la clave de cifrado de: ${que.sin_clave.join(", ")}. Tendrás que escribirla.` : "");
+        if (!confirm(`${texto}\n\n¿Importar?`)) return;
+        await pedir("1");
+      } finally { b.disabled = false; }
+      await ir("abonados"); avisar("Datos importados");
+    }) },
+    h("h3", {}, "Importar"),
+    h("p", {}, "Trae los datos de un archivo exportado. Antes de cambiar nada te dice qué va a hacer."),
+    h("label", {}, "Archivo", h("input", { type: "file", name: "archivo", accept: ".cra" })),
+    h("label", {}, "Contraseña del archivo", secreto("clave"), h("small", {}, "Déjala vacía si lo exportaste sin contraseña.")),
+    h("div", { class: "acciones" }, h("button", {}, "Importar")));
+  return bloque("Pasar los datos a otra receptora", h("div", { class: "dos" }, exportar, importar));
 }
 
 /* ── drawing and live updates ── */

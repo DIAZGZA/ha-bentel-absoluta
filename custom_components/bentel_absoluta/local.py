@@ -56,7 +56,7 @@ from .itv2.client import (
     ITv2Error,
     PartiallyArmed,
 )
-from .itv2.const import ArmMode
+from .itv2.const import ArmMode, UserActivity
 from .itv2.events import IGNORABLE_EVENTS
 
 # The panel's log codes that mean the same as a cloud notification.
@@ -439,6 +439,19 @@ class LocalCoordinator(BentelAbsolutaCoordinator):
         return HomeAssistantError(
             translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders
         )
+
+    async def async_clear_alarm_memory(self) -> None:
+        """Ask the panel to forget past alarms, as its keypad does."""
+        client = self.client
+        if any(p.alarm for p in client.partitions.values()) or any(
+            z.alarm for z in client.zones.values()
+        ):
+            raise self._error("alarm_in_progress")
+
+        async def clear(_api: Any, _session: str) -> None:
+            await client.user_activity(UserActivity.CLEAR_ALARM_MEMORY)
+
+        await self.async_run_command(clear)
 
     async def async_read_now(self) -> None:
         if not self.client.connected:

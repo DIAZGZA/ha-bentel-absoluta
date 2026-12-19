@@ -319,7 +319,9 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
             if user_input[CONF_SNAPSHOT_INTERVAL] < MIN_SNAPSHOT_INTERVAL:
                 errors["base"] = "snapshot_interval_too_low"
             else:
-                return self._merge(user_input)
+                # An emptied code is not sent at all: it has to be removed here.
+                kept = {k: v for k, v in self.config_entry.options.items() if k != CONF_CODE}
+                return self.async_create_entry(data={**kept, **user_input})
 
         current_sync = self.config_entry.options.get(CONF_SYNC_INTERVAL, DEFAULT_SYNC_INTERVAL)
         current_snapshot = self.config_entry.options.get(CONF_SNAPSHOT_INTERVAL, DEFAULT_SNAPSHOT_INTERVAL)

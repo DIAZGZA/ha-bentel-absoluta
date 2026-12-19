@@ -13,6 +13,7 @@ from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.bentel_absoluta.diagnostics import async_get_config_entry_diagnostics
+from custom_components.bentel_absoluta.itv2.const import Cmd
 
 from .fake_panel import FakePanel
 
@@ -152,6 +153,23 @@ async def test_events_look_like_the_cloud_ones(hass, panel):
     ]
     recent = hass.states.get(eid(hass, "event", "events")).attributes["recent"]
     assert [e["kind"] for e in recent[:3]] == ["disarmed", "alarm", "armed"]
+    await stop(hass, entry)
+
+
+async def test_clears_the_alarm_memory_but_never_during_an_alarm(hass, panel):
+    entry = await start(hass, entry_for(panel))
+    orders = lambda: [p[-1] for cmd, p in panel.log if cmd == Cmd.USER_ACTIVITY and p[-1] != 4]  # noqa: E731
+    panel.part_raw[1][:] = b"\x05\x01\x00"
+    panel.push_partition_status()
+    await until(hass, lambda: state(hass, "alarm_control_panel", "global") == "triggered")
+    with pytest.raises(HomeAssistantError) as error:
+        await call(hass, "button", "press", "clear_alarm_memory")
+    assert error.value.translation_key == "alarm_in_progress" and not orders()
+    panel.part_raw[1][:] = b"\x02\x00\x00"
+    panel.push_partition_status()
+    await until(hass, lambda: state(hass, "alarm_control_panel", "global") == "disarmed")
+    await call(hass, "button", "press", "clear_alarm_memory")
+    assert orders() == [8]
     await stop(hass, entry)
 
 

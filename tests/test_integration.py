@@ -276,6 +276,33 @@ async def test_read_now_and_bypass(hass, panel):
     assert state(hass, "switch", "zone:7:bypass") == "on"
 
 
+async def test_cleared_notifications_stay_cleared(hass, panel):
+    panel.notifications = [
+        {"id": n, "eventType": 255, "eventTypeText": "Armado", "eventTime": f"t{n}"} for n in (1, 2)
+    ]
+    entry = await add(hass)
+    event = eid(hass, "event", "events")
+
+    def times():
+        return [e["time"] for e in hass.states.get(event).attributes["recent"]]
+
+    assert times() == ["t2", "t1"]
+    await call(hass, "button", "press", "clear_events")
+    assert times() == []
+    await call(hass, "button", "press", "clear_events")
+    panel.notifications.append({"id": 3, "eventType": 254, "eventTime": "t3"})
+    await entry.runtime_data.coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert times() == ["t3"]
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert times() == ["t3"]
+    # Only the panel itself can forget an alarm, and the cloud offers no way.
+    assert not er.async_get(hass).async_get_entity_id(
+        "button", DOMAIN, f"{SERIAL}:clear_alarm_memory"
+    )
+
+
 async def test_new_notifications_reach_the_event_entity(hass, panel):
     old = {"id": 1, "eventType": 255, "eventTypeText": "Armado", "eventTime": "t1"}
     panel.notifications = [old]
@@ -345,15 +372,27 @@ async def test_config_options_and_reauth_flows(hass, panel):
     await hass.async_block_till_done()
     entry = result["result"]
 
-    flow = await hass.config_entries.options.async_init(entry.entry_id)
-    result = await hass.config_entries.options.async_configure(
-        flow["flow_id"],
-        {"sync_interval": 30, "snapshot_interval": 300, "code": "2468", "code_arm_required": False},
-    )
-    assert result["type"] == "create_entry"
-    await hass.async_block_till_done()
+    async def options(step, values):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        assert flow["type"] == "menu"
+        await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": step})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], values)
+        assert result["type"] == "create_entry"
+        await hass.async_block_till_done()
+
+    times = {"sync_interval": 30, "snapshot_interval": 300, "code_arm_required": False}
+    await options("ajustes", {**times, "code": "2468"})
     with pytest.raises(ServiceValidationError):
         await call(hass, "alarm_control_panel", "alarm_disarm", "global")
+    await options(
+        "grabacion",
+        {"enabled": False, "duration": 20, "lookback": 0, "local_dir": "/media/x", "keep_local": True, "cam_7": "camera.hall"},
+    )
+    assert entry.options["code"] == "2468"  # one section does not wipe another
+    await options("ajustes", times)
+    assert "code" not in entry.options
+    assert entry.options["record"]["cameras"] == {"7": "camera.hall"}
+    await call(hass, "alarm_control_panel", "alarm_disarm", "global")
 
     entry.async_start_reauth(hass)
     await hass.async_block_till_done()

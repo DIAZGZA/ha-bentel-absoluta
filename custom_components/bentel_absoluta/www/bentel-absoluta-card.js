@@ -25,6 +25,9 @@ const TEXT = {
     placing: (n) => `Toca en el plano dónde está «${n}».`, allPlaced: "Todos los sensores están colocados.", floorName: "Nombre de la planta", removeFloor: "Quitar planta",
     askRemove: (n) => `¿Quitar la planta «${n}» del plano?`, tooBig: "Las imágenes ocupan demasiado. Prueba con otras más pequeñas.", badImage: "No se ha podido abrir esa imagen.", saveFailed: "No se ha podido guardar el plano.",
     siren: "Sirena", quiet: "En reposo", addOther: "Añadir otro sensor de Home Assistant…", cameras: "Cámaras",
+    clearEvents: "Borrar avisos", clearMemory: "Borrar memoria de alarma", noEvents: "Sin avisos nuevos",
+    askEvents: "¿Borrar los avisos de la lista?", askEventsMore: "Solo se quitan de Home Assistant. La central conserva su propio historial.",
+    askMemory: "¿Borrar la memoria de alarma de la central?", askMemoryMore: "Se dejará de señalar en la central y en su teclado qué zonas saltaron. No arma ni desarma nada.",
     live: "En directo", goLive: "Ver en directo", liveHint: "Los sensores se actualizan al momento durante 10 minutos. Mientras tanto, la app del móvil no puede conectarse a la central.",
     openCount: (n) => (n === 1 ? "1 sensor abierto" : `${n} sensores abiertos`), allClosed: "Todo cerrado",
   },
@@ -46,6 +49,9 @@ const TEXT = {
     placing: (n) => `Tap where “${n}” is on the plan.`, allPlaced: "Every sensor has its place.", floorName: "Floor name", removeFloor: "Remove floor",
     askRemove: (n) => `Remove “${n}” from the plan?`, tooBig: "The images are too large. Try smaller ones.", badImage: "That image could not be opened.", saveFailed: "The plan could not be saved.",
     siren: "Siren", quiet: "Quiet", addOther: "Add another Home Assistant sensor…", cameras: "Cameras",
+    clearEvents: "Clear notifications", clearMemory: "Clear alarm memory", noEvents: "No new notifications",
+    askEvents: "Clear the notifications from the list?", askEventsMore: "They are only removed from Home Assistant. The panel keeps its own log.",
+    askMemory: "Clear the alarm memory of the panel?", askMemoryMore: "The panel and its keypad will stop showing which zones went off. Nothing is armed or disarmed.",
     live: "Live", goLive: "Live view", liveHint: "Sensors update instantly for 10 minutes. Meanwhile the mobile app cannot connect to the panel.",
     openCount: (n) => (n === 1 ? "1 open sensor" : `${n} open sensors`), allClosed: "All closed",
   },
@@ -525,7 +531,7 @@ class BentelAbsolutaCard extends HTMLElement {
       panel.parts.length > 0 && h("div", {}, h("h3", {}, this._t.partitions), h("div", { class: "parts" }, panel.parts.map((p) => this._part(panel, p)))),
       e.groups.length > 0 && this._groups(e.groups),
       this._zones(panel),
-      e.panel_event?.state.attributes.recent?.length > 0 && this._events(e.panel_event)));
+      e.panel_event && this._events(e)));
   }
 
   /** The whole house at a glance, or null when the panel is not reachable. */
@@ -847,10 +853,20 @@ class BentelAbsolutaCard extends HTMLElement {
         onclick: () => this._switch(e.bypass, out ? t.askUnbypass(name) : t.askBypass(name), !out) }, icon(out ? "mdi:eye-off-outline" : "mdi:eye-outline")));
   }
 
-  _events(item) {
+  _events(e) {
     const t = this._t;
+    const recent = e.panel_event.state.attributes.recent || [];
+    const press = (item, question, detail) => () => this._ask(question, detail, () => this._call("send", "button", "press", { entity_id: item.id }));
+    // "unknown" is a button that nobody has pressed yet.
+    const usable = (item) => item && item.state.state !== "unavailable";
+    const buttons = [
+      recent.length > 0 && usable(e.clear_events) && h("button", { class: "chip", disabled: Boolean(this._busy), onclick: press(e.clear_events, t.askEvents, t.askEventsMore) }, icon("mdi:playlist-remove"), t.clearEvents),
+      usable(e.clear_alarm_memory) && h("button", { class: "chip", disabled: Boolean(this._busy), onclick: press(e.clear_alarm_memory, t.askMemory, t.askMemoryMore) }, icon("mdi:bell-cancel-outline"), t.clearMemory),
+    ].filter(Boolean);
+    if (!recent.length && !buttons.length) return null;
     const icons = { armed: "mdi:shield-lock", disarmed: "mdi:shield-off-outline", alarm: "mdi:bell-ring", access: "mdi:account-key", other: "mdi:information-outline" };
-    return h("div", {}, h("h3", {}, t.events), h("ol", {}, item.state.attributes.recent.slice(0, 6).map((ev) =>
+    return h("div", {}, h("div", { class: "top" }, h("h3", {}, t.events), h("div", { class: "row" }, buttons)),
+      recent.length === 0 ? h("div", { class: "quiet" }, t.noEvents) : h("ol", {}, recent.slice(0, 6).map((ev) =>
       h("li", { class: ev.kind }, icon(icons[ev.kind] || icons.other),
         h("span", {}, [ev.text || t[ev.kind], ev.partition, ev.who].filter((v, i, all) => v && all.indexOf(v) === i).join(" · ")),
         h("time", {}, this._when(ev.time))))));

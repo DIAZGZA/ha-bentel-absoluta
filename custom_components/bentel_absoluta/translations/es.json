@@ -144,6 +144,12 @@
     "button": {
       "read_now": {
         "name": "Leer la central ahora"
+      },
+      "clear_events": {
+        "name": "Borrar avisos"
+      },
+      "clear_alarm_memory": {
+        "name": "Borrar memoria de alarma"
       }
     },
     "event": {
@@ -209,6 +215,9 @@
     },
     "command_refused": {
       "message": "La central ha rechazado la orden."
+    },
+    "alarm_in_progress": {
+      "message": "Hay una alarma en curso. Desarma antes de borrar la memoria de alarma."
     }
   }
 }
