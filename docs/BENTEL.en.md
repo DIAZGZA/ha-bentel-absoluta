@@ -54,6 +54,32 @@ To set up the plan, press **Add your floor plan → Add images**, choose one ima
 
 In **Settings → Devices & services → Bentel Absoluta → ⚙️** you can assign a camera to each zone. When that zone goes off, Home Assistant records it and can send the video to a network folder (SMB), SFTP, FTP or email. You choose the length and the local folder, `/media/bentel-absoluta` by default, which must be allowed in Home Assistant. Passwords stay in your Home Assistant.
 
+## 🎙️ Talking to the house
+
+A button on the card calls the panel. With the **AS100** audio station you can listen and talk.
+
+**What you need:**
+
+- The panel connected to a phone line, or to a SIP adapter registered as an extension of your PBX. **PJSIP** and **chan_sip** extensions both work.
+- The panel's **answering function** turned on.
+- The PIN of a user allowed to use the phone. The one of user number 1 does not work.
+
+| How to call | Needs |
+|---|---|
+| **From this page, with SIP Core** | The [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration) integration, Home Assistant over **HTTPS** and a WebRTC extension for you on the PBX (Asterisk, Issabel or FreePBX) |
+| **With another SIP app** | A SIP app on your phone, registered on your PBX |
+| **With the phone** | Nothing else: it calls the house number |
+
+**Set it up** in **Settings → Devices & services → Bentel Absoluta → ⚙️ → Talk to the house** and reload the page.
+
+**With SIP Core:** press **Talk to the house**, enter the PIN and choose **Listen** or **Talk and listen**. The PIN is not stored.
+
+**With another app or the phone:** dial `#`, the PIN and `#`. Then `1` to listen, `2` to talk and listen at once and `*` to hang up.
+
+- In SIP Core, put your PBX address in `pbx_server` and, if you do not use the Asterisk app, its `wss://` address in `custom_wss_url`. The certificate has to be valid. PJSIP is easier for your WebRTC extension.
+- Ten wrong PINs in a row raise a tamper alarm.
+- Do not let outside calls reach the panel's extension.
+
 ## 📞 Calling through Alexa
 
 When the alarm goes off, an Echo in the house can call a contact to listen and talk, with video if it has a screen. Set it up in **Options → Call through Alexa** with Alexa Media Player or Alexa Devices, then press **Test the Alexa call**. The phrase is what you would say out loud, such as `call Ana`.

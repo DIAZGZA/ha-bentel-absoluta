@@ -54,6 +54,32 @@ Für den Grundriss drücke **Add your floor plan → Add images**, wähle ein Bi
 
 Unter **Einstellungen → Geräte & Dienste → Bentel Absoluta → ⚙️** kannst du jeder Zone eine Kamera zuweisen. Löst diese Zone aus, zeichnet Home Assistant sie auf und kann das Video an einen Netzwerkordner (SMB), SFTP, FTP oder per E-Mail senden. Du wählst die Dauer und den lokalen Ordner, standardmäßig `/media/bentel-absoluta`; er muss in Home Assistant freigegeben sein. Passwörter bleiben in deinem Home Assistant.
 
+## 🎙️ Mit dem Haus sprechen
+
+Eine Schaltfläche auf der Karte ruft die Zentrale an. Mit der Audiostation **AS100** kannst du zuhören und sprechen.
+
+**Was du brauchst:**
+
+- Die Zentrale hängt an einer Telefonleitung oder an einem SIP-Adapter, der als Nebenstelle deiner Telefonanlage angemeldet ist. **PJSIP**- und **chan_sip**-Nebenstellen gehen beide.
+- Der **Anrufbeantworter** der Zentrale ist eingeschaltet.
+- Die PIN eines Benutzers, der das Telefon nutzen darf. Die von Benutzer Nummer 1 geht nicht.
+
+| Anrufart | Braucht |
+|---|---|
+| **Von dieser Seite, mit SIP Core** | Die Integration [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), Home Assistant über **HTTPS** und eine WebRTC-Nebenstelle für dich in der Telefonanlage (Asterisk, Issabel oder FreePBX) |
+| **Mit einer anderen SIP-App** | Eine SIP-App auf dem Handy, angemeldet an deiner Telefonanlage |
+| **Mit dem Telefon** | Sonst nichts: ruft die Nummer des Hauses an |
+
+**Einrichten** unter **Einstellungen → Geräte & Dienste → Bentel Absoluta → ⚙️ → Talk to the house**, dann die Seite neu laden.
+
+**Mit SIP Core:** tippe auf **Talk to the house**, gib die PIN ein und wähle **Listen** (zuhören) oder **Talk and listen** (sprechen und zuhören). Die PIN wird nicht gespeichert.
+
+**Mit einer anderen App oder dem Telefon:** wähle `#`, die PIN und `#`. Danach `1` zum Zuhören, `2` zum gleichzeitigen Sprechen und Zuhören und `*` zum Auflegen.
+
+- Trage in SIP Core die Adresse deiner Telefonanlage in `pbx_server` ein und, ohne die App Asterisk, ihre `wss://`-Adresse in `custom_wss_url`. Das Zertifikat muss gültig sein. Für deine WebRTC-Nebenstelle ist PJSIP einfacher.
+- Zehn falsche PINs hintereinander lösen einen Sabotagealarm aus.
+- Lass keine Anrufe von außen zur Nebenstelle der Zentrale durch.
+
 ## 📞 Anruf über Alexa
 
 Bei Alarm kann ein Echo im Haus einen Kontakt anrufen, der mithört und spricht, mit Video, wenn er einen Bildschirm hat. Richte es unter **Optionen → Call through Alexa** mit Alexa Media Player oder Alexa Devices ein und drücke dann **Test the Alexa call**. Der Satz ist das, was du laut in der Sprache deines Echo sagen würdest, etwa `ruf Ana an`.

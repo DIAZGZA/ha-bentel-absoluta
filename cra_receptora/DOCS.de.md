@@ -95,9 +95,11 @@ Fotos sind nicht in den Backups, damit diese nicht zu groß werden. Sie werden m
 
 **Hablar con la casa** (mit dem Haus sprechen) ruft die Nummer aus dem Formular an:
 
-- **SIP, aus Home Assistant:** braucht die App [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) und die Integration [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration). Trage in den **Ajustes** der CRA das Dashboard ein, auf dem das Telefon liegt.
+- **SIP, aus Home Assistant:** braucht die Integration [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), verbunden mit deiner Telefonanlage: der App [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) oder einer anderen wie Issabel oder FreePBX. Die Nebenstellen können PJSIP oder chan_sip sein. Der Anruf läuft, ohne die CRA zu verlassen. Ist SIP Core auf der Seite nicht geladen, öffnet sich das Dashboard aus den **Ajustes** der CRA.
 - **SIP, mit einer anderen App:** öffnet die SIP-App des Handys.
 - **Telefonanruf:** für Zentralen mit Festnetz oder GSM.
+
+Hat das Haus eine Bentel Absoluta mit der Audiostation AS100, nimmt die Zentrale ab und verlangt eine PIN. Gib sie im Anruffenster ein und drücke **Escuchar** (zuhören) oder **Hablar y escuchar** (sprechen und zuhören). Die PIN wird nicht gespeichert, und die von Benutzer Nummer 1 geht am Telefon nicht. Von einem anderen Telefon: `#`, die PIN, `#`, dann `1` zum Zuhören oder `2` zum Sprechen und Zuhören. Bei anderen Zentralen nimm das **Teclado** (Tastenfeld) im Fenster.
 
 ### Alexa bei Alarm anrufen lassen
 

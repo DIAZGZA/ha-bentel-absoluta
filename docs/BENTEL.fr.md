@@ -54,6 +54,32 @@ Pour le plan, cliquez sur **Add your floor plan → Add images**, choisissez une
 
 Dans **Paramètres → Appareils et services → Bentel Absoluta → ⚙️**, vous pouvez associer une caméra à chaque zone. Quand cette zone se déclenche, Home Assistant l'enregistre et peut envoyer la vidéo vers un dossier réseau (SMB), SFTP, FTP ou par e-mail. Vous choisissez la durée et le dossier local, `/media/bentel-absoluta` par défaut, qui doit être autorisé dans Home Assistant. Les mots de passe restent dans votre Home Assistant.
 
+## 🎙️ Parler à la maison
+
+Un bouton de la carte appelle la centrale. Avec la station audio **AS100**, vous pouvez écouter et parler.
+
+**Ce qu'il faut :**
+
+- La centrale reliée à une ligne téléphonique, ou à un adaptateur SIP enregistré comme poste de votre PBX. Les postes **PJSIP** et **chan_sip** conviennent.
+- Le **répondeur** de la centrale activé.
+- Le code PIN d'un utilisateur autorisé à utiliser le téléphone. Celui de l'utilisateur numéro 1 ne fonctionne pas.
+
+| Comment appeler | Nécessite |
+|---|---|
+| **Depuis cette page, avec SIP Core** | L'intégration [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), Home Assistant en **HTTPS** et un poste WebRTC pour vous sur le PBX (Asterisk, Issabel ou FreePBX) |
+| **Avec une autre application SIP** | Une application SIP sur le téléphone, enregistrée sur votre PBX |
+| **Avec le téléphone** | Rien de plus : il appelle le numéro de la maison |
+
+**Réglez-le** dans **Paramètres → Appareils et services → Bentel Absoluta → ⚙️ → Talk to the house**, puis rechargez la page.
+
+**Avec SIP Core :** appuyez sur **Talk to the house**, saisissez le PIN et choisissez **Listen** (écouter) ou **Talk and listen** (parler et écouter). Le PIN n'est pas conservé.
+
+**Avec une autre application ou le téléphone :** composez `#`, le PIN et `#`. Ensuite `1` pour écouter, `2` pour parler et écouter à la fois et `*` pour raccrocher.
+
+- Dans SIP Core, indiquez l'adresse de votre PBX dans `pbx_server` et, sans l'application Asterisk, son adresse `wss://` dans `custom_wss_url`. Le certificat doit être valide. Pour votre poste WebRTC, PJSIP est plus simple.
+- Dix PIN erronés de suite déclenchent une alerte de sabotage.
+- Ne laissez pas les appels extérieurs atteindre le poste de la centrale.
+
 ## 📞 Appel par Alexa
 
 Quand l'alarme se déclenche, un Echo de la maison peut appeler un contact pour écouter et parler, avec vidéo s'il a un écran. Réglez-le dans **Options → Call through Alexa** avec Alexa Media Player ou Alexa Devices, puis cliquez sur **Test the Alexa call**. La phrase est ce que vous diriez à voix haute dans la langue de votre Echo, comme `appelle Ana`.

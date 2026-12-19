@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.9.0 · 19/12/2026
+
+- **Nuevo: hablar con la casa.** Un botón en la tarjeta llama a la central para escuchar y hablar por la estación de audio AS100. Está en **Opciones → Hablar con la casa**.
+- Llama desde la propia página con SIP Core, con otra aplicación SIP o con el teléfono. Sirve con extensiones PJSIP y chan_sip de Asterisk, Issabel o FreePBX.
+- El PIN de la central se escribe en cada llamada y no se guarda.
+- **En pruebas:** probado con una llamada simulada, todavía no con una central real.
+- CRA Receptora 0.7.0: la misma llamada, sin salir de la receptora.
+
 ## 0.8.0 · 19/12/2026
 
 - **Nuevo: llamar por Alexa.** Cuando salta la alarma, un Echo de la casa llama a un contacto para que pueda escuchar y hablar, con vídeo si el Echo tiene pantalla. Está en **Opciones → Llamar por Alexa**.

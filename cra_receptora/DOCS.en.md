@@ -95,9 +95,11 @@ Photos are left out of backups so these do not grow too large. They are deleted 
 
 **Hablar con la casa** (talk to the house) calls the number in the form:
 
-- **SIP, from Home Assistant:** needs the [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) app and the [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration) integration. In the CRA's **Ajustes**, enter the dashboard that holds the phone.
+- **SIP, from Home Assistant:** needs the [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration) integration connected to your PBX: the [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) app or another one, such as Issabel or FreePBX. Extensions can be PJSIP or chan_sip. The call is made without leaving the CRA. If SIP Core is not loaded on the page, the dashboard set in the CRA's **Ajustes** opens instead.
 - **SIP, with another app:** opens the SIP app on your phone.
 - **Phone call:** for panels with a landline or GSM.
+
+If the house has a Bentel Absoluta with the AS100 audio station, the panel answers and asks for a PIN. In the call window, enter it and press **Escuchar** (listen) or **Hablar y escuchar** (talk and listen). The PIN is not stored, and the one of user number 1 does not work over the phone. From another phone: `#`, the PIN, `#`, then `1` to listen or `2` to talk and listen. With other panels, use the window's **Teclado** (keypad).
 
 ### Having Alexa call when the alarm goes off
 

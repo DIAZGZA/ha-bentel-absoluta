@@ -54,6 +54,32 @@ Per la planimetria, premi **Add your floor plan → Add images**, scegli un'imma
 
 In **Impostazioni → Dispositivi e servizi → Bentel Absoluta → ⚙️** puoi assegnare una telecamera a ogni zona. Quando quella zona scatta, Home Assistant la registra e può inviare il video a una cartella di rete (SMB), SFTP, FTP o via e-mail. Scegli la durata e la cartella locale, `/media/bentel-absoluta` per impostazione predefinita, che deve essere consentita in Home Assistant. Le password restano nel tuo Home Assistant.
 
+## 🎙️ Parlare con la casa
+
+Un pulsante nella scheda chiama la centrale. Con la stazione audio **AS100** puoi ascoltare e parlare.
+
+**Cosa serve:**
+
+- La centrale collegata a una linea telefonica, o a un adattatore SIP registrato come interno del tuo centralino. Vanno bene gli interni **PJSIP** e **chan_sip**.
+- Il **risponditore** della centrale attivo.
+- Il PIN di un utente abilitato all'uso del telefono. Quello dell'utente numero 1 non funziona.
+
+| Come chiamare | Serve |
+|---|---|
+| **Da questa pagina, con SIP Core** | L'integrazione [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), Home Assistant in **HTTPS** e un interno WebRTC per te nel centralino (Asterisk, Issabel o FreePBX) |
+| **Con un'altra app SIP** | Un'app SIP sul telefono, registrata nel tuo centralino |
+| **Con il telefono** | Nient'altro: chiama il numero di casa |
+
+**Configuralo** in **Impostazioni → Dispositivi e servizi → Bentel Absoluta → ⚙️ → Talk to the house** e ricarica la pagina.
+
+**Con SIP Core:** premi **Talk to the house**, inserisci il PIN e scegli **Listen** (ascoltare) o **Talk and listen** (parlare e ascoltare). Il PIN non viene salvato.
+
+**Con un'altra app o con il telefono:** digita `#`, il PIN e `#`. Poi `1` per ascoltare, `2` per parlare e ascoltare insieme e `*` per riagganciare.
+
+- In SIP Core, metti l'indirizzo del centralino in `pbx_server` e, se non usi l'applicazione Asterisk, il suo indirizzo `wss://` in `custom_wss_url`. Il certificato deve essere valido. Per il tuo interno WebRTC è più semplice PJSIP.
+- Dieci PIN sbagliati di fila generano un allarme di manomissione.
+- Non lasciare che le chiamate esterne raggiungano l'interno della centrale.
+
 ## 📞 Chiamata con Alexa
 
 Quando scatta l'allarme, un Echo della casa può chiamare un contatto per ascoltare e parlare, con video se ha uno schermo. Impostalo in **Opzioni → Call through Alexa** con Alexa Media Player o Alexa Devices, poi premi **Test the Alexa call**. La frase è ciò che diresti ad alta voce nella lingua del tuo Echo, come `chiama Ana`.

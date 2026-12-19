@@ -51,6 +51,7 @@
           "ajustes": "Lectura y código",
           "grabacion": "Grabar al saltar la alarma",
           "destinos": "Dónde enviar las grabaciones",
+          "voz": "Hablar con la casa",
           "alexa": "Llamar por Alexa"
         }
       },
@@ -123,11 +124,24 @@
           "entity_id": "De Alexa Media Player o de Alexa Devices.",
           "command": "Como lo dirías en voz alta, sin «Alexa». Por ejemplo: llama a Ana. El nombre tiene que ser el que aparece en los contactos de la app Alexa."
         }
+      },
+      "voz": {
+        "title": "Hablar con la casa",
+        "description": "Pone en la tarjeta un botón que llama a la central. Con la estación de audio AS100 puedes escuchar y hablar con la casa.\n\nLa central tiene que estar conectada a una línea de teléfono o a un adaptador SIP, con el contestador activado. Al contestar pide un PIN de usuario, que se escribe en cada llamada y no se guarda.",
+        "data": {
+          "mode": "Cómo llamar",
+          "number": "Número o extensión de la central"
+        },
+        "data_description": {
+          "mode": "«Desde esta página» necesita la integración SIP Core, conectada a tu centralita.",
+          "number": "Por ejemplo, 250. Con otra aplicación SIP también vale 250@centralita.local."
+        }
       }
     },
     "error": {
       "snapshot_interval_too_low": "El intervalo de lectura completa es demasiado corto: podría interrumpir la conexión de la app del móvil.",
-      "alexa_incomplete": "Elige el Echo y escribe qué se le dice a Alexa."
+      "alexa_incomplete": "Elige el Echo y escribe qué se le dice a Alexa.",
+      "voice_number": "El número no es válido para esa forma de llamar."
     }
   },
   "entity": {
@@ -239,6 +253,16 @@
     },
     "alexa_unavailable": {
       "message": "El Echo no responde. Comprueba que esté encendido y conectado en Home Assistant."
+    }
+  },
+  "selector": {
+    "voice_mode": {
+      "options": {
+        "no": "No usar",
+        "ha": "Desde esta página, con SIP Core",
+        "sip": "Con otra aplicación SIP",
+        "tel": "Con el teléfono"
+      }
     }
   }
 }

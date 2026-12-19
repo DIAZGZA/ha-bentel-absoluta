@@ -37,6 +37,11 @@ CONF_ALEXA = "alexa"
 ALEXA_ENABLED = "enabled"
 ALEXA_ENTITY = "entity_id"
 ALEXA_COMMAND = "command"
+
+# ---- Talking to the house (options) ----
+CONF_VOICE = "voice"
+VOICE_MODE = "mode"
+VOICE_NUMBER = "number"
 # Keys inside the record dict:
 RECORD_ENABLED = "enabled"
 RECORD_DURATION = "duration"  # seconds of video to keep after the trigger

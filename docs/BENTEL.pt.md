@@ -54,6 +54,32 @@ Para a planta, carrega em **Add your floor plan → Add images**, escolhe uma im
 
 Em **Definições → Dispositivos e serviços → Bentel Absoluta → ⚙️** podes atribuir uma câmara a cada zona. Quando essa zona dispara, o Home Assistant grava-a e pode enviar o vídeo para uma pasta de rede (SMB), SFTP, FTP ou por e-mail. Escolhes a duração e a pasta local, `/media/bentel-absoluta` por predefinição, que tem de estar permitida no Home Assistant. As palavras-passe ficam no teu Home Assistant.
 
+## 🎙️ Falar com a casa
+
+Um botão no cartão liga para a central. Com a estação de áudio **AS100** podes ouvir e falar.
+
+**O que precisas:**
+
+- A central ligada a uma linha telefónica, ou a um adaptador SIP registado como extensão do teu PBX. Servem extensões **PJSIP** e **chan_sip**.
+- O **atendedor automático** da central ativado.
+- O PIN de um utilizador com permissão para usar o telefone. O do utilizador número 1 não serve.
+
+| Como ligar | Precisa de |
+|---|---|
+| **A partir desta página, com SIP Core** | A integração [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), o Home Assistant por **HTTPS** e uma extensão WebRTC para ti no PBX (Asterisk, Issabel ou FreePBX) |
+| **Com outra aplicação SIP** | Uma aplicação SIP no telemóvel, registada no teu PBX |
+| **Com o telefone** | Mais nada: liga para o número da casa |
+
+**Configura-o** em **Definições → Dispositivos e serviços → Bentel Absoluta → ⚙️ → Talk to the house** e recarrega a página.
+
+**Com SIP Core:** carrega em **Talk to the house**, escreve o PIN e escolhe **Listen** (ouvir) ou **Talk and listen** (falar e ouvir). O PIN não é guardado.
+
+**Com outra aplicação ou com o telefone:** marca `#`, o PIN e `#`. Depois, `1` para ouvir, `2` para falar e ouvir ao mesmo tempo e `*` para desligar.
+
+- No SIP Core, põe o endereço do teu PBX em `pbx_server` e, se não usas a aplicação Asterisk, o seu endereço `wss://` em `custom_wss_url`. O certificado tem de ser válido. Para a tua extensão WebRTC, o PJSIP é mais fácil.
+- Dez PIN errados seguidos disparam o aviso de sabotagem.
+- Não deixes que as chamadas de fora cheguem à extensão da central.
+
 ## 📞 Chamada pela Alexa
 
 Quando o alarme dispara, um Echo da casa pode ligar a um contacto para ouvir e falar, com vídeo se tiver ecrã. Configura-o em **Opções → Call through Alexa** com o Alexa Media Player ou o Alexa Devices, e depois carrega em **Test the Alexa call**. A frase é o que dirias em voz alta no idioma do teu Echo, como `liga para Ana`.

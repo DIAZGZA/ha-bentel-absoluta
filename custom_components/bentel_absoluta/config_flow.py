@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import voluptuous as vol
@@ -35,6 +36,8 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -61,6 +64,7 @@ from .const import (
     CONF_SERIAL,
     CONF_SNAPSHOT_INTERVAL,
     CONF_SYNC_INTERVAL,
+    CONF_VOICE,
     DEFAULT_FTP_PORT,
     DEFAULT_LOCAL_PORT,
     DEFAULT_RECORD_DURATION,
@@ -84,10 +88,13 @@ from .const import (
     RECORD_SMB,
     SESSION_CEILING_SNAPSHOT,
     UNREACHABLE_RETRY_DELAY,
+    VOICE_MODE,
+    VOICE_NUMBER,
 )
 from .entity import all_zone_ids
 from .itv2.client import AuthenticationFailed, ITv2Error
 from .local import async_check
+from .voz import MODES, valid
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -315,7 +322,7 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
         return all_zone_ids(data.data) if data and data.data else {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["ajustes", "grabacion", "destinos", "alexa"])
+        return self.async_show_menu(step_id="init", menu_options=["ajustes", "grabacion", "destinos", "voz", "alexa"])
 
     async def async_step_ajustes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -402,6 +409,28 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(schema),
             description_placeholders={"zonas": legend},
         )
+
+    async def async_step_voz(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Which number the card calls to talk to the house."""
+        errors: dict[str, str] = {}
+        values = dict(self.config_entry.options.get(CONF_VOICE) or {})
+        if user_input is not None:
+            number = re.sub(r"\s", "", user_input.get(VOICE_NUMBER, ""))
+            values = {VOICE_MODE: user_input[VOICE_MODE], VOICE_NUMBER: number}
+            if values[VOICE_MODE] == "no" or valid(values[VOICE_MODE], number):
+                return self._merge({CONF_VOICE: {} if values[VOICE_MODE] == "no" else values})
+            errors["base"] = "voice_number"
+        schema = vol.Schema(
+            {
+                vol.Required(VOICE_MODE, default=values.get(VOICE_MODE, "no")): SelectSelector(
+                    SelectSelectorConfig(options=["no", *MODES], translation_key="voice_mode")
+                ),
+                vol.Optional(
+                    VOICE_NUMBER, description={"suggested_value": values.get(VOICE_NUMBER)}
+                ): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="voz", data_schema=schema, errors=errors)
 
     async def async_step_alexa(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Which Echo calls, and what it is told."""

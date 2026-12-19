@@ -591,3 +591,30 @@ async def test_alexa_calls_once_per_alarm(hass, panel):
 
     await options({"enabled": False})  # emptied: the button goes away
     assert button() is None
+
+
+async def test_voice_number_is_checked_and_served_to_the_card(hass, panel, hass_ws_client):
+    entry = await add(hass)
+    client = await hass_ws_client(hass)
+
+    async def options(values):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "voz"})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], values)
+        await hass.async_block_till_done()
+        return result
+
+    async def served(entry_id=entry.entry_id):
+        await client.send_json_auto_id({"type": f"{DOMAIN}/voice/get", "entry_id": entry_id})
+        return await client.receive_json()
+
+    assert (await served())["result"] == {"mode": "", "number": ""}
+    assert not (await served("other"))["success"]
+    for mode, number in (("ha", ""), ("ha", "250@pbx"), ("sip", "javascript:alert(1)"), ("tel", "+")):
+        assert (await options({"mode": mode, "number": number}))["errors"] == {"base": "voice_number"}
+    await options({"mode": "ha", "number": " 2 50 "})
+    assert (await served())["result"] == {"mode": "ha", "number": "250"}
+    await options({"mode": "sip", "number": "250@pbx.local:5060"})
+    assert (await served())["result"]["number"] == "250@pbx.local:5060"
+    await options({"mode": "no"})
+    assert (await served())["result"] == {"mode": "", "number": ""}

@@ -51,6 +51,7 @@
           "ajustes": "Polling and code",
           "grabacion": "Record on alarm",
           "destinos": "Where to send the recordings",
+          "voz": "Talk to the house",
           "alexa": "Call through Alexa"
         }
       },
@@ -123,11 +124,24 @@
           "entity_id": "From Alexa Media Player or Alexa Devices.",
           "command": "As you would say it out loud, without \"Alexa\". For example: call Ana. The name has to be the one in the contacts of the Alexa app."
         }
+      },
+      "voz": {
+        "title": "Talk to the house",
+        "description": "Adds a button to the card that calls the panel. With the AS100 audio station you can listen and talk to the house.\n\nThe panel has to be connected to a phone line or to a SIP adapter, with its answering function on. When it answers it asks for a user PIN, which is typed for each call and never stored.",
+        "data": {
+          "mode": "How to call",
+          "number": "Number or extension of the panel"
+        },
+        "data_description": {
+          "mode": "“From this page” needs the SIP Core integration, connected to your PBX.",
+          "number": "For example, 250. With another SIP app, 250@pbx.local works too."
+        }
       }
     },
     "error": {
       "snapshot_interval_too_low": "The full status refresh interval is too low - a short interval means this integration opens a session on the panel more often, which can interrupt the mobile app's own connection.",
-      "alexa_incomplete": "Choose the Echo and write what Alexa is told."
+      "alexa_incomplete": "Choose the Echo and write what Alexa is told.",
+      "voice_number": "That number is not valid for that way of calling."
     }
   },
   "entity": {
@@ -239,6 +253,16 @@
     },
     "alexa_unavailable": {
       "message": "The Echo does not answer. Check that it is on and connected in Home Assistant."
+    }
+  },
+  "selector": {
+    "voice_mode": {
+      "options": {
+        "no": "Do not use",
+        "ha": "From this page, with SIP Core",
+        "sip": "With another SIP app",
+        "tel": "With the phone"
+      }
     }
   }
 }

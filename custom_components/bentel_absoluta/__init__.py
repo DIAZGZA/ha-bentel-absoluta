@@ -25,6 +25,7 @@ from .frontend import async_register_card
 from .grabacion import GestorGrabacion
 from .local import LocalCoordinator, modes_store
 from .plan import async_register_plan, plan_store
+from .voz import async_register_voice
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -55,6 +56,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Make the dashboard card available."""
     await async_register_card(hass)
     async_register_plan(hass)
+    async_register_voice(hass)
     return True
 
 

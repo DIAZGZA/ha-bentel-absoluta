@@ -37,6 +37,7 @@
 | 🗺️ **Plano** | Los sensores y el teclado sobre el plano de tu casa, que se encienden al detectar |
 | 📡 **En directo** | Cambios al momento durante 10 minutos, cuando lo necesites |
 | 📹 **Cámaras** | Al saltar la alarma las ves en vivo y puede **grabar** la cámara de la zona y enviarla |
+| 🎙️ **Voz** | Llama a la central desde la tarjeta para escuchar y hablar con la casa |
 | 🔔 **Avisos** | Historial de la central y automatizaciones para el móvil |
 | 🔢 **Código opcional** | Para desarmar y, si quieres, también para armar |
 
@@ -142,7 +143,7 @@ Los dos preguntan antes y no arman ni desarman nada. También están como botone
 
 ## ⚙️ Opciones
 
-En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**. Hay un menú con tres apartados:
+En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**. Hay un menú con cinco apartados. **Hablar con la casa** y **Llamar por Alexa** se explican más abajo.
 
 **Lectura y código**
 
@@ -171,6 +172,32 @@ Puedes mandar el vídeo a varios sitios a la vez. Cada bloque es opcional: solo 
 | **Correo** | servidor SMTP, puerto (587/465), usuario, contraseña, remitente y destinatario |
 
 Las contraseñas se guardan en la configuración de Home Assistant, nunca en el repositorio.
+
+## 🎙️ Hablar con la casa
+
+Un botón en la tarjeta llama a la central. Con la estación de audio **AS100** puedes escuchar y hablar.
+
+**Qué necesitas:**
+
+- La central conectada a una línea de teléfono, o a un adaptador SIP registrado como una extensión de tu centralita. Pueden ser extensiones **PJSIP** o **chan_sip**.
+- El **contestador automático** de la central activado.
+- El PIN de un usuario con permiso para usar el teléfono. El del usuario número 1 no sirve.
+
+| Cómo llamar | Necesita |
+|---|---|
+| **Desde esta página, con SIP Core** | La integración [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration), Home Assistant por **HTTPS** y una extensión WebRTC para ti en la centralita (Asterisk, Issabel o FreePBX) |
+| **Con otra aplicación SIP** | Una aplicación SIP en el móvil, registrada en tu centralita |
+| **Con el teléfono** | Nada más: llama al número de la casa |
+
+**Configúralo** en **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️ → Hablar con la casa** y recarga la página.
+
+**Con SIP Core:** pulsa **Hablar con la casa**, escribe el PIN y elige **Escuchar** o **Hablar y escuchar**. El PIN no se guarda.
+
+**Con otra aplicación o con el teléfono:** marca `#`, el PIN y `#`. Después, `1` para escuchar, `2` para hablar y escuchar a la vez y `*` para colgar.
+
+- En SIP Core, pon la dirección de tu centralita en `pbx_server` y, si no usas la aplicación Asterisk, su dirección `wss://` en `custom_wss_url`. El certificado tiene que ser válido. Para tu extensión WebRTC es más fácil PJSIP.
+- Diez PIN equivocados seguidos disparan el aviso de sabotaje.
+- No dejes que las llamadas de la calle lleguen a la extensión de la central.
 
 ## 📞 Llamar por Alexa
 

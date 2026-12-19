@@ -137,8 +137,56 @@ function botonVoz(a, apuntar) {
   if (!a.voz_modo) return null;
   const n = a.voz.replaceAll(" ", "");
   const url = { ha: `${estado.ajustes.panel_voz}?call=${encodeURIComponent(n)}`, sip: "sip:" + n, tel: "tel:" + n }[a.voz_modo];
-  /* Inside Home Assistant this page is a frame: the call needs its own window. */
+  if (a.voz_modo === "ha" && telefono()) return boton("Hablar con la casa", () => { apuntar?.(); hablar(a, n); }, "suave");
+  /* Inside Home Assistant this page is a frame: without SIP Core at hand, the call needs its own window. */
   return h("a", { class: "boton suave", href: url, target: a.voz_modo === "ha" ? "_blank" : "_top", rel: "noopener", onclick: apuntar }, "Hablar con la casa");
+}
+/* SIP Core lives in the Home Assistant page around this one. */
+function telefono() {
+  try { return window.parent !== window && window.parent.sipCore?.startCall ? window.parent.sipCore : null; } catch { return null; }
+}
+function hablar(a, numero) {
+  const sip = telefono(), fuera = window.parent;
+  if (!sip?.ua?.isRegistered?.()) return avisar("SIP Core no está conectado a la centralita.");
+  if (sip.RTCSession) return avisar("Ya hay otra llamada en curso.");
+  let empezada = false, contestada = false, modo = "", conPin = false;
+  const texto = h("p", { role: "status" }, "Llamando…");
+  const teclas = (t) => {
+    /* SIP Core's own default is SIP INFO, which many PBX ignore. */
+    try { sip.RTCSession.sendDTMF(t, { transportType: "RFC2833", duration: 160, interToneGap: 120 }); return true; } catch { return false; }
+  };
+  const pin = h("input", { type: "password", inputmode: "numeric", autocomplete: "off", maxlength: 8, required: true, pattern: "[0-9]+" });
+  const escuchar = boton("Escuchar", () => { if (teclas("1")) { modo = "escuchar"; pintar(); } }, "suave");
+  const charlar = boton("Hablar y escuchar", () => { if (teclas(modo ? "2" : "12")) { modo = "hablar"; pintar(); } }, "suave");
+  const pintar = () => {
+    escuchar.disabled = !conPin || modo === "escuchar"; charlar.disabled = !conPin || modo === "hablar";
+    escuchar.setAttribute("aria-pressed", modo === "escuchar"); charlar.setAttribute("aria-pressed", modo === "hablar");
+  };
+  const central = a.bentel ? h("div", {},
+    h("form", { class: "marcar", onsubmit: (ev) => {
+      ev.preventDefault();
+      if (teclas(`#${pin.value}#`)) { conPin = true; modo = ""; pin.value = ""; pintar(); }
+    } }, h("label", {}, "PIN de un usuario de la central", pin, h("small", {}, "Se envía como teclas del teléfono y no se guarda. El del usuario número 1 no sirve por teléfono.")), h("button", {}, "Enviar PIN")),
+    h("div", { class: "acciones" }, escuchar, charlar)) : null;
+  const teclado = h("details", { open: !a.bentel }, h("summary", {}, "Teclado"), h("div", { class: "teclado" }, [..."123456789*0#"].map((t) => boton(t, () => teclas(t), "suave"))));
+  const mandos = h("div", { hidden: true }, central, teclado);
+  const ventana = $("ventana");
+  const cambio = () => {
+    const s = sip.RTCSession;
+    if (s) {
+      empezada = true; contestada = !!s.isEstablished(); mandos.hidden = !contestada;
+      texto.textContent = contestada ? `En llamada, ${sip.callDuration}` : "Llamando…";
+    } else if (empezada) {
+      mandos.hidden = true; empezada = false;
+      texto.textContent = contestada ? "Llamada terminada." : "La llamada no ha salido. Comprueba el micrófono, la extensión y que la central conteste.";
+    }
+  };
+  const sucesos = ["sipcore-update", "sipcore-call-ended"];
+  sucesos.forEach((s) => fuera.addEventListener(s, cambio));
+  pintar();
+  abrir(h("div", {}, h("h2", {}, `Hablar con ${a.nombre}`), texto, mandos, h("div", { class: "acciones" }, boton("Colgar y cerrar", () => ventana.close()))));
+  ventana.addEventListener("close", () => { sucesos.forEach((s) => fuera.removeEventListener(s, cambio)); if (sip.RTCSession) sip.endCall(); }, { once: true });
+  sip.startCall(numero).catch(() => { texto.textContent = "La llamada no ha salido. Comprueba el micrófono."; });
 }
 function verCamaras(a) {
   const fotos = Object.keys(a.camaras).map((id) => {
@@ -425,7 +473,7 @@ function verAjustes() {
     }) },
     h("label", {}, "Móviles que reciben los avisos, uno por línea", h("textarea", { name: "moviles", value: a.moviles.join("\n"), placeholder: "mobile_app_iphone_de_ana" }),
       h("small", {}, "Se encuentran en Herramientas para desarrolladores, Acciones, buscando «mobile_app». Déjalo vacío si ya te avisa otra automatización.")),
-    h("label", {}, "Panel de Home Assistant con el teléfono SIP", h("input", { name: "panel_voz", value: a.panel_voz }), h("small", {}, "El panel que tiene SIP Core. Ahí se abre «Hablar con la casa».")),
+    h("label", {}, "Panel de Home Assistant con el teléfono SIP", h("input", { name: "panel_voz", value: a.panel_voz }), h("small", {}, "Solo se abre si SIP Core no está cargado en esta página.")),
     h("div", { class: "dos" },
       h("label", {}, "Desfase de hora admitido, en segundos", h("input", { name: "tolerancia", type: "number", min: 20, max: 3600, value: a.tolerancia }), h("small", {}, "Solo para señales cifradas. Evita que alguien repita una antigua.")),
       h("label", {}, "Días que se guardan señales y fotos", h("input", { name: "dias", type: "number", min: 7, max: 3650, value: a.conservar_dias }))),

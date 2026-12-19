@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.7.0
+
+- **Nuevo: hablar con la casa sin salir de la receptora.** Con SIP Core, la llamada se abre en una ventana con teclado. Antes se abría otro panel.
+- Si el abonado es una Bentel Absoluta, la ventana pide el PIN y tiene los botones **Escuchar** y **Hablar y escuchar**. El PIN no se guarda.
+- Sirve con extensiones PJSIP y chan_sip de Asterisk, Issabel o FreePBX.
+- **En pruebas:** probado con una llamada simulada, todavía no con una central real.
+
 ## 0.6.0
 
 - **Nuevo: llamar por Alexa al saltar la alarma.** En la ficha de cada abonado, en **Cámaras y voz**, eliges el Echo de esa casa y la frase, por ejemplo «llama a Ana». Necesita Alexa Media Player.

@@ -95,9 +95,11 @@ As fotos não entram nas cópias de segurança, para estas não crescerem demasi
 
 **Hablar con la casa** (falar com a casa) liga para o número da ficha:
 
-- **SIP, a partir do Home Assistant:** precisa da aplicação [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) e da integração [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration). Nos **Ajustes** da CRA, escreve o painel onde está o telefone.
+- **SIP, a partir do Home Assistant:** precisa da integração [SIP Core](https://github.com/TECH7Fox/sipcore-hass-integration) ligada ao teu PBX: a aplicação [Asterisk](https://github.com/TECH7Fox/asterisk-hass-addons) ou outro, como Issabel ou FreePBX. As extensões podem ser PJSIP ou chan_sip. Liga-se sem sair da CRA. Se o SIP Core não estiver carregado na página, abre-se o painel indicado nos **Ajustes** da CRA.
 - **SIP, com outra aplicação:** abre a aplicação SIP do telemóvel.
 - **Chamada telefónica:** para centrais com linha fixa ou GSM.
+
+Se a casa tiver uma Bentel Absoluta com a estação de áudio AS100, a central atende e pede um PIN. Na janela da chamada, escreve-o e carrega em **Escuchar** (ouvir) ou **Hablar y escuchar** (falar e ouvir). O PIN não é guardado, e o do utilizador número 1 não serve por telefone. De outro telefone: `#`, o PIN, `#` e depois `1` para ouvir ou `2` para falar e ouvir. Com outras centrais, usa o **Teclado** da janela.
 
 ### Pôr a Alexa a ligar quando o alarme disparar
 

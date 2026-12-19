@@ -28,6 +28,9 @@ const TEXT = {
     clearEvents: "Borrar avisos", clearMemory: "Borrar memoria de alarma", noEvents: "Sin avisos nuevos",
     askEvents: "¿Borrar los avisos de la lista?", askEventsMore: "Solo se quitan de Home Assistant. La central conserva su propio historial.",
     askMemory: "¿Borrar la memoria de alarma de la central?", askMemoryMore: "Se dejará de señalar en la central y en su teclado qué zonas saltaron. No arma ni desarma nada.",
+    talk: "Hablar con la casa", calling: "Llamando a la casa…", talking: (d) => `En llamada con la casa · ${d}`, hang: "Colgar", typePin: "Escribir el PIN", listen: "Escuchar", both: "Hablar y escuchar",
+    pinHint: "Escribe primero el PIN de un usuario de la central. El del usuario número 1 no sirve por teléfono.", pinMore: "Se envía a la central como teclas del teléfono. No se guarda.",
+    noSip: "Para llamar desde esta página hace falta la integración SIP Core.", notReady: "SIP Core no está conectado a la centralita.", busyCall: "Ya hay otra llamada en curso.", callFailed: "La llamada no ha salido. Comprueba el micrófono, la extensión y que la central conteste.",
     live: "En directo", goLive: "Ver en directo", liveHint: "Los sensores se actualizan al momento durante 10 minutos. Mientras tanto, la app del móvil no puede conectarse a la central.",
     openCount: (n) => (n === 1 ? "1 sensor abierto" : `${n} sensores abiertos`), allClosed: "Todo cerrado",
   },
@@ -52,6 +55,9 @@ const TEXT = {
     clearEvents: "Clear notifications", clearMemory: "Clear alarm memory", noEvents: "No new notifications",
     askEvents: "Clear the notifications from the list?", askEventsMore: "They are only removed from Home Assistant. The panel keeps its own log.",
     askMemory: "Clear the alarm memory of the panel?", askMemoryMore: "The panel and its keypad will stop showing which zones went off. Nothing is armed or disarmed.",
+    talk: "Talk to the house", calling: "Calling the house…", talking: (d) => `On a call with the house · ${d}`, hang: "Hang up", typePin: "Enter the PIN", listen: "Listen", both: "Talk and listen",
+    pinHint: "First enter the PIN of a panel user. The one of user number 1 does not work over the phone.", pinMore: "It is sent to the panel as phone keys. It is not stored.",
+    noSip: "Calling from this page needs the SIP Core integration.", notReady: "SIP Core is not connected to the PBX.", busyCall: "There is another call in progress.", callFailed: "The call did not go through. Check the microphone, the extension and that the panel answers.",
     live: "Live", goLive: "Live view", liveHint: "Sensors update instantly for 10 minutes. Meanwhile the mobile app cannot connect to the panel.",
     openCount: (n) => (n === 1 ? "1 open sensor" : `${n} open sensors`), allClosed: "All closed",
   },
@@ -89,6 +95,8 @@ const LOOK = {
   disarmed: ["off", "mdi:shield-off-outline"], armed_away: ["on", "mdi:shield-lock"], armed_home: ["on", "mdi:shield-home"],
   armed_night: ["on", "mdi:shield-lock"], partly: ["on", "mdi:shield-half-full"], triggered: ["bad", "mdi:bell-ring"],
 };
+
+const SIP_EVENTS = ["sipcore-update", "sipcore-call-ended"];
 
 const STYLE = `
 :host { --b-on: #0a7d55; --b-off: #52606d; --b-bad: #c62828; --b-open: #b35c00;
@@ -203,6 +211,14 @@ li time { color: var(--b-ink2); font-size: .8rem; text-align: right; }
 .livebar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .livebar p { flex: 1 1 220px; margin: 0; color: var(--b-ink2); font-size: .8rem; line-height: 1.4; }
 .livebar .chip[aria-pressed="true"] ha-icon { color: var(--b-bad); }
+.talk { text-decoration: none; color: inherit; width: fit-content; }
+.talk ha-icon { color: var(--b-on); }
+.call { border: 1px solid var(--b-on); border-radius: 16px; padding: 14px; }
+.call p { margin: 0 0 12px; font-size: .88rem; line-height: 1.4; }
+.call b { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; font-weight: 600; }
+.call b ha-icon { color: var(--b-on); --mdc-icon-size: 20px; }
+.chip.hang { background: var(--b-bad); color: #fff; }
+:host([dark]) .chip.hang { color: #1c1c1c; }
 .cams { margin: 0 0 4px; }
 .cams .top { margin-bottom: 8px; }
 .cams .top h3 { display: flex; align-items: center; gap: 6px; color: var(--b-bad); }
@@ -271,6 +287,9 @@ class BentelAbsolutaCard extends HTMLElement {
     this._plans = {};
     this._images = new Map();
     this._camImgs = new Map();
+    this._voices = {};
+    this._talk = null;
+    this._onSip = () => this._sipChanged();
     this._edit = null;
     this._main = h("div");
     this._dialog = h("dialog");
@@ -302,10 +321,12 @@ class BentelAbsolutaCard extends HTMLElement {
   connectedCallback() {
     // Keeps "5 minutes ago" true while nothing else changes.
     this._clock = setInterval(() => this._hass && this._render(), 30000);
+    for (const name of SIP_EVENTS) window.addEventListener(name, this._onSip);
   }
 
   disconnectedCallback() {
     clearInterval(this._clock);
+    for (const name of SIP_EVENTS) window.removeEventListener(name, this._onSip);
   }
 
   set hass(hass) {
@@ -524,6 +545,7 @@ class BentelAbsolutaCard extends HTMLElement {
       e.installer_remote_access?.state.state === "on" && ["mdi:account-wrench", this._t.installer],
     ].filter(Boolean);
     return h("section", {}, this._hero(panel), h("div", { class: "body" },
+      this._voice(panel),
       this._cameras(panel),
       notes.length > 0 && h("div", {}, notes.map(([i, text]) => h("div", { class: "note" }, icon(i), text))),
       this._liveBar(panel),
@@ -577,6 +599,99 @@ class BentelAbsolutaCard extends HTMLElement {
         onclick: () => this._hass.callService("switch", on ? "turn_off" : "turn_on", { entity_id: item.id }).catch(() => {}) },
         icon(on ? "mdi:record-circle" : "mdi:access-point"), on ? t.live : t.goLive),
       h("p", {}, t.liveHint));
+  }
+
+  // ------------------------------------------------------------------ voice
+
+  _voice(panel) {
+    const t = this._t;
+    const entry = this._entry(panel);
+    if (!(entry in this._voices)) {
+      this._voices[entry] = null;
+      this._hass.callWS({ type: `${DOMAIN}/voice/get`, entry_id: entry })
+        .then((voice) => { this._voices[entry] = voice; this._render(); })
+        .catch(() => setTimeout(() => { delete this._voices[entry]; }, 10000));
+    }
+    const { mode, number } = this._voices[entry] || {};
+    if (!mode) return null;
+    if (mode !== "ha") return h("a", { class: "chip talk", href: `${mode}:${number}` }, icon("mdi:phone"), t.talk);
+    const talk = this._talk;
+    if (talk?.entry !== entry || talk.error) {
+      return h("div", {}, talk?.entry === entry && h("div", { class: "note", role: "alert" }, icon("mdi:phone-alert"), talk.error),
+        h("button", { class: "chip talk", disabled: Boolean(talk && !talk.error), onclick: () => this._dial(entry, number) }, icon("mdi:phone"), t.talk));
+    }
+    const sip = window.sipCore;
+    const hang = h("button", { class: "chip hang", onclick: () => this._hang() }, icon("mdi:phone-hangup"), t.hang);
+    if (!talk.answered) return h("div", { class: "call" }, h("b", { role: "status" }, icon("mdi:phone-outgoing"), t.calling), h("div", { class: "row" }, hang));
+    return h("div", { class: "call" },
+      h("b", {}, icon("mdi:phone-in-talk"), h("span", { class: "time" }, t.talking(sip.callDuration))),
+      !talk.pin && h("p", {}, t.pinHint),
+      h("div", { class: "row" },
+        h("button", { class: "chip", onclick: () => this._ask(t.typePin, t.pinMore, (pin) => { if (/^\d+$/.test(pin) && this._keys(`#${pin}#`)) { talk.pin = true; talk.way = null; this._render(); } }, "number") }, icon("mdi:dialpad"), t.typePin),
+        // On the panel "1" listens and then switches between listening and
+        // talking; "2", once there, does both at the same time.
+        h("button", { class: "chip", "aria-pressed": String(talk.way === "listen"), disabled: !talk.pin || talk.way === "listen", onclick: () => this._way("listen", "1") }, icon("mdi:ear-hearing"), t.listen),
+        h("button", { class: "chip", "aria-pressed": String(talk.way === "both"), disabled: !talk.pin || talk.way === "both", onclick: () => this._way("both", talk.way ? "2" : "12") }, icon("mdi:microphone"), t.both),
+        hang));
+  }
+
+  async _dial(entry, number) {
+    const t = this._t;
+    const sip = window.sipCore;
+    const fail = (error) => { this._talk = { entry, error }; this._render(); };
+    if (!sip?.startCall) return fail(t.noSip);
+    if (sip.RTCSession) return fail(t.busyCall);
+    if (!sip.ua?.isRegistered?.()) return fail(t.notReady);
+    this._talk = { entry, answered: false };
+    this._render();
+    try {
+      await sip.startCall(number);
+    } catch (err) {
+      console.debug("bentel-absoluta-card", err);
+      fail(t.callFailed);
+    }
+  }
+
+  _hang() {
+    window.sipCore?.endCall();
+    this._talk = null;
+    this._render();
+  }
+
+  /** Phone keys. SIP Core's own default is SIP INFO, which many PBX ignore. */
+  _keys(keys) {
+    try {
+      window.sipCore.RTCSession.sendDTMF(keys, { transportType: "RFC2833", duration: 160, interToneGap: 120 });
+      return true;
+    } catch (err) {
+      console.debug("bentel-absoluta-card", err);
+      return false;
+    }
+  }
+
+  _way(way, keys) {
+    if (this._keys(keys)) this._talk.way = way;
+    this._render();
+  }
+
+  _sipChanged() {
+    const talk = this._talk;
+    if (!talk || talk.error) return;
+    const session = window.sipCore?.RTCSession;
+    if (session) {
+      const answered = Boolean(session.isEstablished());
+      const time = this._main.querySelector(".call .time");
+      // This comes every second: a button must not be replaced under the finger.
+      if (talk.started && talk.answered === answered) {
+        if (time) time.textContent = this._t.talking(window.sipCore.callDuration);
+        return;
+      }
+      talk.started = true;
+      talk.answered = answered;
+    } else if (talk.started) {
+      this._talk = talk.answered ? null : { entry: talk.entry, error: this._t.callFailed };
+    }
+    this._render();
   }
 
   // ------------------------------------------------------------------- plan
