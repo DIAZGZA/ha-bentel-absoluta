@@ -1,0 +1,408 @@
+"""Web page and its API. Reached through Home Assistant, which does the login."""
+
+from __future__ import annotations
+
+import asyncio
+import csv
+import io
+import json
+import logging
+import os
+import re
+import sqlite3
+import time
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote
+
+from aiohttp import WSMsgType, web
+
+from .cameras import Cameras
+from .codes import ALARMA, AVERIA, Event
+from .core import Core
+from .dc09 import key_options
+from .ha import NOTIFY_NAME, HomeAssistant
+from .phone import Phone
+
+_LOGGER = logging.getLogger("cra.web")
+_STATIC = Path(__file__).parent / "static"
+_INGRESS = "172.30.32.2"
+_NUMBER = re.compile(r"^[0-9A-F]{1,16}$")
+_ENTITY = re.compile(r"^alarm_control_panel\.[a-z0-9_]+$")
+_CAMERA = re.compile(r"^camera\.[a-z0-9_]+$")
+_PHONE = re.compile(r"^\+?[0-9 ]{3,20}$")
+# How each way of talking writes its number.
+_VOICE = {"ha": re.compile(r"^[0-9*#]{1,20}$"), "sip": re.compile(r"^[\w.+*-]{1,40}(@[\w.-]{1,80})?$", re.ASCII), "tel": _PHONE}
+_PANEL = re.compile(r"^/[\w/-]{0,100}$", re.ASCII)
+_FORMULA = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _bad(text: str, status: int = 400) -> web.HTTPException:
+    kind = {400: web.HTTPBadRequest, 403: web.HTTPForbidden, 404: web.HTTPNotFound, 409: web.HTTPConflict}[status]
+    return kind(text=json.dumps({"error": text}), content_type="application/json")
+
+
+@web.middleware
+async def _guard(request: web.Request, handler: Any) -> web.StreamResponse:
+    """Only Home Assistant's own proxy may come in: it has checked the user."""
+    if request.remote != _INGRESS and not os.environ.get("CRA_DEV"):
+        raise web.HTTPForbidden(text="Abre la receptora desde Home Assistant")
+    if request.method != "GET" and request.headers.get("X-CRA") != "1":
+        raise _bad("Petición no válida", 403)
+    response = await handler(request)
+    if not response.prepared:
+        response.headers.update({
+            "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'",
+        })
+    return response
+
+
+def _who(request: web.Request) -> str:
+    name = request.headers.get("X-Remote-User-Display-Name") or request.headers.get("X-Remote-User-Name") or ""
+    return unquote(name)[:60] or "Operador"
+
+
+def _cipher(key: str) -> str:
+    """"AES-128", or just "AES" while both readings of the key are possible."""
+    sizes = [len(option) * 8 for option in key_options(key)] if key else []
+    return "" if not sizes else f"AES-{sizes[0]}" if len(sizes) == 1 else "AES"
+
+
+def _text(value: Any, size: int) -> str:
+    return re.sub(r"[\x00-\x08\x0b-\x1f]", "", str(value or "")).strip()[:size]
+
+
+def _names(value: Any) -> dict[str, str]:
+    """{"001": "Entrada"} -> {"1": "Entrada"}, the way the codes arrive."""
+    if not isinstance(value, dict) or len(value) > 999:
+        raise _bad("Lista de nombres no válida")
+    clean = {}
+    for number, name in value.items():
+        number = str(number).strip().upper().lstrip("0")
+        if not _NUMBER.match(number):
+            raise _bad(f"«{_text(number, 10)}» no es un número de zona, área o usuario")
+        if name := _text(name, 60):
+            clean[number] = name
+    return clean
+
+
+class Web:
+    def __init__(self, core: Core, ha: HomeAssistant, cameras: Cameras, phone: Phone) -> None:
+        self._cameras, self._phone = cameras, phone
+        self._core, self._ha, self._store = core, ha, core.store
+        self._clients: set[web.WebSocketResponse] = set()
+        core.listeners.append(self._broadcast)
+
+    def app(self) -> web.Application:
+        app = web.Application(middlewares=[_guard], client_max_size=256 * 1024)
+        app.router.add_get("/", self._page)
+        app.router.add_static("/static", _STATIC)
+        app.router.add_get("/api/estado", self._state)
+        app.router.add_get("/api/vivo", self._live)
+        app.router.add_get("/api/eventos", self._events)
+        app.router.add_get("/api/eventos.csv", self._csv)
+        app.router.add_get("/api/cerradas", self._closed)
+        app.router.add_post("/api/abonados", self._save_account)
+        app.router.add_put(r"/api/abonados/{id:\d+}", self._save_account)
+        app.router.add_delete(r"/api/abonados/{id:\d+}", self._delete_account)
+        app.router.add_post(r"/api/abonados/{id:\d+}/simulacro", self._drill)
+        app.router.add_get(r"/api/abonados/{id:\d+}/camara/{camara}", self._camera)
+        app.router.add_get(r"/api/fotos/{id:\d+}", self._photo)
+        app.router.add_get(r"/api/incidencias/{id:\d+}", self._record)
+        app.router.add_post(r"/api/incidencias/{id:\d+}/bitacora", self._log)
+        app.router.add_post(r"/api/incidencias/{id:\d+}/{que:atender|cerrar}", self._incident)
+        app.router.add_delete("/api/desconocidos", self._forget)
+        app.router.add_get("/api/capturas", self._captures)
+        app.router.add_get("/api/capturas.txt", self._captures_file)
+        app.router.add_delete("/api/capturas", self._clear_captures)
+        app.router.add_put("/api/ajustes", self._settings)
+        app.router.add_post("/api/probar_movil", self._try_phone)
+        return app
+
+    async def _run(self, func: Any, *args: Any) -> Any:
+        return await self._store.run(func, *args)
+
+    async def _page(self, request: web.Request) -> web.FileResponse:
+        return web.FileResponse(_STATIC / "index.html")
+
+    # ── live updates ──
+    async def _live(self, request: web.Request) -> web.WebSocketResponse:
+        socket = web.WebSocketResponse(heartbeat=25)
+        await socket.prepare(request)
+        self._clients.add(socket)
+        try:
+            async for message in socket:
+                if message.type == WSMsgType.ERROR:
+                    break
+        finally:
+            self._clients.discard(socket)
+        return socket
+
+    async def _broadcast(self, kind: str, data: dict[str, Any]) -> None:
+        async def send(client: web.WebSocketResponse) -> None:
+            try:
+                await asyncio.wait_for(client.send_json({"que": kind, "datos": data}), 5)
+            except (ConnectionError, TimeoutError, RuntimeError):
+                self._clients.discard(client)
+
+        for client in list(self._clients):
+            asyncio.ensure_future(send(client))
+
+    # ── reading ──
+    async def _state(self, request: web.Request) -> web.Response:
+        accounts = await self._run(self._store.accounts)
+        for account in accounts:
+            # The key goes in, never out.
+            account["cifrado"] = _cipher(account.pop("clave"))
+        return web.json_response({
+            "ahora": time.time(), "abonados": accounts,
+            "incidencias": await self._run(self._store.incidents),
+            "desconocidos": await self._run(self._store.unknowns),
+            "ajustes": self._core.settings,
+            "ha": {"conectado": self._ha.connected, "alarmas": self._ha.panels, "camaras": self._ha.cameras},
+            "telefono": self._phone.last,
+        })
+
+    @staticmethod
+    def _filters(request: web.Request) -> dict[str, Any]:
+        query = request.query
+        number = lambda name: int(query[name]) if query.get(name, "").isdigit() else None
+        return {"before": number("antes"), "account_id": number("abonado"),
+                "category": query.get("categoria") or None, "text": query.get("texto", "")[:60] or None}
+
+    async def _events(self, request: web.Request) -> web.Response:
+        filters = self._filters(request)
+        return web.json_response(await self._run(lambda: self._store.events(100, **filters)))
+
+    async def _closed(self, request: web.Request) -> web.Response:
+        return web.json_response(await self._run(self._store.incidents, True))
+
+    async def _csv(self, request: web.Request) -> web.Response:
+        filters = self._filters(request)
+        rows = await self._run(lambda: self._store.events(20000, **filters))
+        out = io.StringIO()
+        writer = csv.writer(out, delimiter=";")
+        writer.writerow(["Fecha", "Número", "Abonado", "Suceso", "Fin", "Área", "Zona", "Usuario", "Código", "Protocolo", "Prueba"])
+        for row in rows:
+            cells = [time.strftime("%d/%m/%Y %H:%M:%S", time.localtime(row["ts"])), row["numero"], row["nombre"],
+                     row["texto"], "sí" if row["fin"] else "", row["area"], row["zona"], row["usuario"],
+                     row["codigo"], row["protocolo"], "sí" if row["prueba"] else ""]
+            # A cell that looks like a formula would run when opened in Excel.
+            writer.writerow(["'" + c if str(c).startswith(_FORMULA) else c for c in cells])
+        return web.Response(body=out.getvalue().encode("utf-8-sig"), headers={
+            "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="eventos.csv"'})
+
+    # ── accounts ──
+    async def _save_account(self, request: web.Request) -> web.Response:
+        data = await self._json(request)
+        account_id = int(request.match_info["id"]) if "id" in request.match_info else None
+        old = await self._run(self._store.account, account_id) if account_id else None
+        if account_id and not old:
+            raise _bad("Ese abonado ya no existe", 404)
+        source = "ha" if data.get("origen") == "ha" else "ip"
+        values: dict[str, Any] = {
+            "nombre": _text(data.get("nombre"), 60), "origen": source, "notas": _text(data.get("notas"), 2000),
+            "numero": _text(data.get("numero"), 16).upper(), "bentel": int(bool(data.get("bentel"))),
+            "en_prueba": int(bool(data.get("en_prueba"))),
+            "zonas": _names(data.get("zonas") or {}), "usuarios": _names(data.get("usuarios") or {}),
+            "areas": _names(data.get("areas") or {}),
+        }
+        if not values["nombre"]:
+            raise _bad("Falta el nombre")
+        if not _NUMBER.match(values["numero"]):
+            raise _bad("El número de abonado lleva de 1 a 16 cifras, o letras de la A a la F")
+        try:
+            values["supervision"] = int(data.get("supervision") or 0)
+        except (TypeError, ValueError):
+            raise _bad("Los minutos de supervisión no son un número") from None
+        if not 0 <= values["supervision"] <= 10080:
+            raise _bad("La supervisión va de 0 a 10080 minutos")
+        entities = data.get("entidades") or []
+        if not isinstance(entities, list) or len(entities) > 50 or not all(isinstance(e, str) and _ENTITY.match(e) for e in entities):
+            raise _bad("Lista de alarmas de Home Assistant no válida")
+        values["entidades"] = entities if source == "ha" else []
+        if source == "ha" and not entities:
+            raise _bad("Elige al menos una alarma de Home Assistant")
+        values |= self._extras(data)
+        if data.get("quitar_clave") or source == "ha":
+            values["clave"] = ""
+        elif data.get("clave"):
+            key = str(data["clave"]).strip()
+            pairs = re.sub(r"[\s:-]", "", key)
+            if re.fullmatch(r"[0-9A-Fa-f]{32,64}", pairs):
+                key = pairs
+            try:
+                key_options(key)
+            except ValueError:
+                raise _bad("La clave AES-128 lleva 32 cifras hexadecimales o 16 caracteres") from None
+            values["clave"] = "" if set(key) == {"0"} else key
+        try:
+            account_id = await self._run(self._store.save_account, values, account_id)
+        except sqlite3.IntegrityError:
+            raise _bad("Ya hay otro abonado con ese número", 409) from None
+        if source == "ha" or values["camaras"] or (old and (old["origen"] == "ha" or old["camaras"])):
+            await self._ha.reload()
+        await self._broadcast("abonados", {})
+        return web.json_response({"id": account_id})
+
+    @staticmethod
+    def _extras(data: dict[str, Any]) -> dict[str, Any]:
+        """Contacts, cameras, phone line and voice."""
+        contacts = data.get("contactos") or []
+        if not isinstance(contacts, list) or len(contacts) > 20:
+            raise _bad("La lista de contactos no es válida")
+        people = []
+        for contact in contacts:
+            if not isinstance(contact, dict):
+                raise _bad("La lista de contactos no es válida")
+            name, phone = _text(contact.get("nombre"), 60), _text(contact.get("telefono"), 20)
+            if not name or (phone and not _PHONE.match(phone)):
+                raise _bad(f"Revisa el contacto «{name or phone}»: nombre; teléfono; nota")
+            people.append({"nombre": name, "telefono": phone, "nota": _text(contact.get("nota"), 100)})
+        cameras = data.get("camaras") or {}
+        if (not isinstance(cameras, dict) or len(cameras) > 20 or not all(_CAMERA.match(c) for c in cameras)
+                or not all(isinstance(z, list) and len(z) <= 50 for z in cameras.values())):
+            raise _bad("Lista de cámaras no válida")
+        mode, voice = data.get("voz_modo") or "", _text(data.get("voz"), 130)
+        if mode and (mode not in _VOICE or not _VOICE[mode].match(voice)):
+            raise _bad("El número para hablar con la casa no es válido")
+        return {"contactos": people, "direccion": _text(data.get("direccion"), 150),
+                "camaras": {c: [t for z in zones if (t := _text(z, 60))] for c, zones in cameras.items()},
+                "telefono": int(bool(data.get("telefono"))), "voz_modo": mode, "voz": voice if mode else ""}
+
+    async def _delete_account(self, request: web.Request) -> web.Response:
+        await self._run(self._store.delete_account, int(request.match_info["id"]))
+        await self._ha.reload()
+        await self._broadcast("abonados", {})
+        return web.json_response({})
+
+    async def _drill(self, request: web.Request) -> web.Response:
+        account = await self._run(self._store.account, int(request.match_info["id"]))
+        if not account:
+            raise _bad("Ese abonado ya no existe", 404)
+        if account["en_prueba"]:
+            raise _bad("Está en mantenimiento: quítalo para hacer un simulacro")
+        kind = (await self._json(request)).get("tipo")
+        event = Event("TEST", "Falta de corriente", AVERIA) if kind == "averia" else Event("TEST", "Robo", ALARMA, name="Zona de prueba")
+        await self._core.emit(account, event, "Simulacro", simulated=True)
+        return web.json_response({})
+
+    # ── incidents ──
+    async def _incident(self, request: web.Request) -> web.Response:
+        incident_id, who = int(request.match_info["id"]), _who(request)
+        if request.match_info["que"] == "atender":
+            found = await self._run(self._store.attend, incident_id, who)
+        else:
+            data = await self._json(request)
+            result = data.get("resultado")
+            if result not in ("falsa", "real", "averia", "prueba"):
+                raise _bad("Elige cómo ha terminado")
+            found = await self._run(self._store.close_incident, incident_id, who, result, _text(data.get("notas"), 2000))
+        if not found:
+            raise _bad("Esa incidencia ya no existe", 404)
+        await self._core.tell("incidencia", {**found, "nueva": False})
+        return web.json_response(found)
+
+    async def _record(self, request: web.Request) -> web.Response:
+        found = await self._run(self._store.record, int(request.match_info["id"]))
+        if not found:
+            raise _bad("Esa incidencia ya no existe", 404)
+        return web.json_response(found)
+
+    async def _log(self, request: web.Request) -> web.Response:
+        incident = await self._run(self._store.incident, int(request.match_info["id"]))
+        data = await self._json(request)
+        text = _text(data.get("texto"), 1000)
+        if not incident or incident["estado"] == "cerrada":
+            raise _bad("La incidencia ya está cerrada", 409)
+        if not text or data.get("tipo") not in ("nota", "paso", "llamada"):
+            raise _bad("Escribe algo para apuntarlo")
+        await self._run(self._store.log, incident["id"], _who(request), data["tipo"], text)
+        await self._broadcast("bitacora", {"incidencia_id": incident["id"]})
+        return web.json_response({})
+
+    # ── cameras ──
+    async def _camera(self, request: web.Request) -> web.Response:
+        """A picture taken now, only of the cameras chosen for that account."""
+        account = await self._run(self._store.account, int(request.match_info["id"]))
+        entity = request.match_info["camara"]
+        if not account or entity not in account["camaras"]:
+            raise _bad("Esa cámara no es de este abonado", 404)
+        photo = await self._ha.photo(entity)
+        if not photo:
+            raise _bad("La cámara no responde", 404)
+        kind, data = photo
+        return web.Response(body=data, content_type="image/jpeg" if kind == "jpg" else f"image/{kind}")
+
+    async def _photo(self, request: web.Request) -> web.FileResponse:
+        name = await self._run(self._store.photo_file, int(request.match_info["id"]))
+        path = self._cameras.folder / name if name else None
+        if not path or not await asyncio.to_thread(path.is_file):
+            raise _bad("Esa foto ya no está", 404)
+        return web.FileResponse(path)
+
+    async def _forget(self, request: web.Request) -> web.Response:
+        await self._run(self._store.forget_unknown, request.query.get("numero", ""))
+        return web.json_response({})
+
+    # ── captures of unknown protocols ──
+    async def _captures(self, request: web.Request) -> web.Response:
+        rows = await self._run(self._store.captures)
+        for row in rows:
+            data = row.pop("datos")
+            row["bytes"] = len(data)
+            row.setdefault("sentido", "llega")
+            row["hex"] = data.hex(" ")
+            row["letras"] = "".join(chr(b) if 32 <= b < 127 else "·" for b in data)
+        return web.json_response(rows)
+
+    async def _captures_file(self, request: web.Request) -> web.Response:
+        """Addresses are left out: this file is meant to be shown to somebody."""
+        rows = await self._run(self._store.captures, 4000)
+        start = rows[-1]["ts"] if rows else 0
+        places = {ip: f"equipo{i}" for i, ip in enumerate(dict.fromkeys(r["ip"] for r in reversed(rows)), 1)}
+        lines = [f"{r['ts'] - start:10.3f}  {places[r['ip']]}  puerto {r['puerto']}  "
+                 + ("" if r.get("sentido", "llega") == "llega" else f"[{r['sentido']}]  ") + r["datos"].hex(" ") for r in reversed(rows)]
+        return web.Response(text="\n".join(lines) + "\n", headers={"Content-Disposition": 'attachment; filename="capturas.txt"'})
+
+    async def _clear_captures(self, request: web.Request) -> web.Response:
+        await self._run(self._store.clear_captures)
+        return web.json_response({})
+
+    # ── settings ──
+    async def _json(self, request: web.Request) -> dict[str, Any]:
+        try:
+            data = await request.json()
+        except (json.JSONDecodeError, UnicodeDecodeError):
+            raise _bad("Petición no válida") from None
+        if not isinstance(data, dict):
+            raise _bad("Petición no válida")
+        return data
+
+    async def _settings(self, request: web.Request) -> web.Response:
+        data = await self._json(request)
+        try:
+            values = {"tolerancia": int(data["tolerancia"]), "conservar_dias": int(data["conservar_dias"]),
+                      "captura": bool(data["captura"]), "fibro_respuestas": bool(data.get("fibro_respuestas", self._core.settings.get("fibro_respuestas"))),
+                      "panel_voz": str(data.get("panel_voz") or "/lovelace").strip(),
+                      "moviles": [str(m).strip().removeprefix("notify.") for m in data["moviles"] if str(m).strip()]}
+        except (KeyError, TypeError, ValueError):
+            raise _bad("Algún ajuste no es válido") from None
+        if not 20 <= values["tolerancia"] <= 3600 or not 7 <= values["conservar_dias"] <= 3650:
+            raise _bad("La tolerancia va de 20 a 3600 segundos y el historial de 7 a 3650 días")
+        if not _PANEL.match(values["panel_voz"]) or values["panel_voz"].startswith("//"):
+            raise _bad("El panel se escribe como /lovelace o /mi-panel/telefono")
+        if len(values["moviles"]) > 10 or not all(NOTIFY_NAME.match(m) for m in values["moviles"]):
+            raise _bad("El móvil se escribe como mobile_app_nombre")
+        await self._run(self._store.save_settings, values)
+        self._core.settings = await self._run(self._store.settings)
+        return web.json_response(self._core.settings)
+
+    async def _try_phone(self, request: web.Request) -> web.Response:
+        phone = str((await self._json(request)).get("movil", "")).strip().removeprefix("notify.")
+        sent = self._ha.connected and await self._ha.notify(phone, {
+            "id": 0, "tipo": "alarma", "prueba": 1, "nombre": "Prueba", "texto": "Este móvil recibe los avisos", "ultimo": time.time()})
+        if not sent:
+            raise _bad("Home Assistant no conoce ese móvil o no responde")
+        return web.json_response({})

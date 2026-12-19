@@ -1,0 +1,29 @@
+name: CRA Receptora
+version: "0.4.3"
+slug: cra_receptora
+description: Receptora de alarmas propia, con SIA DC-09, Contact ID y cifrado AES
+url: https://github.com/DIAZGZA/ha-bentel-absoluta
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:shield-home
+panel_title: CRA
+panel_admin: true
+homeassistant_api: true
+ports:
+  9500/tcp: 9500
+  9500/udp: 9500
+  3061/udp: 3061
+  4573/tcp: null
+backup_exclude:
+  - "*/fotos/*"
+watchdog: tcp://[HOST]:[PORT:9500]
+options:
+  registro: normal
+schema:
+  registro: list(normal|detalle|avisos)

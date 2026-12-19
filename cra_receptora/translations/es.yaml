@@ -1,0 +1,9 @@
+configuration:
+  registro:
+    name: Detalle del registro
+    description: Cuánto se escribe en la pestaña Registro. Usa «detalle» solo para buscar un problema.
+network:
+  9500/tcp: Señales SIA DC-09 y Contact ID por TCP
+  9500/udp: Señales SIA DC-09 y Contact ID por UDP
+  4573/tcp: Línea telefónica, para Asterisk (pon 4573 solo si la usas)
+  3061/udp: Fibro (en pruebas)

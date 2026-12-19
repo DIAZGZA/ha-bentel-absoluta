@@ -2,17 +2,17 @@
   <img src="custom_components/bentel_absoluta/brand/logo@2x.png" alt="Ha-Bentel for Home Assistant" width="520">
 </p>
 
-<h1 align="center">🛡️ Alarma Bentel Absoluta</h1>
+<h1 align="center">🛡️ Alarmas para Home Assistant</h1>
 
 <p align="center">
-  Controla tu alarma Bentel Absoluta desde Home Assistant<br>
-  y mira en el plano de tu casa qué sensor está detectando.
+  Dos proyectos en un solo repositorio:<br>
+  <b>controla tu alarma Bentel Absoluta</b> y <b>monta tu propia central receptora</b>.
 </p>
 
 <p align="center">
+  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcustom_components%2Fbentel_absoluta%2Fmanifest.json&query=%24.version&label=Bentel%20Absoluta&logo=homeassistant&logoColor=white&color=0b7fdc" alt="versión de Bentel Absoluta"></a>
+  <a href="cra_receptora/CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcra_receptora%2Fconfig.yaml&query=%24.version&label=CRA%20Receptora&logo=homeassistant&logoColor=white&color=ff8c0f" alt="versión de CRA Receptora"></a>
   <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white" alt="HACS"></a>
-  <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcustom_components%2Fbentel_absoluta%2Fmanifest.json&query=%24.version&label=versi%C3%B3n&logo=homeassistant&logoColor=white&color=0b7fdc" alt="versión"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-GPL--3.0-ff8c0f" alt="licencia: GPL-3.0"></a>
 </p>
 
 <p align="center">
@@ -20,40 +20,54 @@
 </p>
 
 <p align="center">
-  <a href="#-instalación-rápida">Instalación</a> · <a href="#-el-panel">El panel</a> · <a href="#-el-plano-de-tu-casa">El plano</a> · <a href="#-automatizaciones">Automatizaciones</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos">Créditos</a>
+  <a href="#-cuál-necesito">Cuál necesito</a> · <a href="#️-bentel-absoluta">Bentel Absoluta</a> · <a href="#-cra-receptora">CRA Receptora</a> · <a href="#-usarlos-juntos">Juntos</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos-y-licencias">Créditos</a>
 </p>
 
 ---
 
 > [!IMPORTANT]
-> Integración **no oficial**, sin relación con Bentel. Úsala como complemento: la sirena, el teclado y la app de tu central siguen siendo lo principal.
+> Proyectos **no oficiales**, sin relación con Bentel. Úsalos como complemento: la sirena, el teclado y la app de tu central siguen siendo lo principal. La CRA **no es una central receptora homologada** ni avisa a la policía.
 
-## ✨ Qué hace
+## 🧭 Cuál necesito
 
-| | |
-|---|---|
-| 🛡️ **Alarma** | Arma y desarma toda la casa o cada partición: total, parcial o sin retardo |
-| 🚪 **Sensores** | Estado de cada zona, zonas en alarma y exclusión de zonas |
-| 🗺️ **Plano** | Los sensores y el teclado sobre el plano de tu casa, que se encienden al detectar |
-| 📡 **En directo** | Cambios al momento durante 10 minutos, cuando lo necesites |
-| 📹 **Cámaras** | Al saltar la alarma las ves en vivo y puede **grabar** la cámara de la zona y enviarla |
-| 🔔 **Avisos** | Historial de la central y automatizaciones para el móvil |
-| 🔢 **Código opcional** | Para desarmar y, si quieres, también para armar |
+| | 🛡️ Bentel Absoluta | 🚨 CRA Receptora |
+|---|---|---|
+| **Para qué sirve** | Armar, desarmar y ver tu alarma Bentel | Recibir y gestionar los avisos de una o varias alarmas |
+| **Con qué alarmas** | Solo Bentel Absoluta | Las que ya estén en Home Assistant y las que envíen SIA DC-09 o Contact ID |
+| **Qué es** | Integración, se instala con HACS | Aplicación (antes «complemento») |
+| **Qué necesitas** | HACS y Home Assistant 2026.10 o posterior | Home Assistant OS |
+| **Carpeta** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) |
+| **Manual** | [Abrir](docs/BENTEL.md) | [Abrir](cra_receptora/DOCS.md) |
+| **Instalar** | [![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Instalar CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
 
-## 🚀 Instalación rápida
+Son independientes: puedes instalar solo uno.
 
-Necesitas [HACS](https://hacs.xyz) y Home Assistant 2026.10 o posterior.
+## 🛡️ Bentel Absoluta
+
+<p align="center">
+  <img src="docs/panel.png" alt="Tarjeta con el estado de la alarma, el plano, las particiones y los sensores" width="680">
+</p>
+
+**Úsala para:**
+
+- Armar y desarmar toda la casa o cada partición: total, parcial o sin retardo.
+- Ver en el plano de tu casa qué sensor está detectando.
+- Ver las cámaras en vivo cuando salta la alarma, grabar la de esa zona y enviar el vídeo.
+- Recibir avisos en el móvil y crear automatizaciones.
+- Conectar con la central por la red de casa, sin internet, si tiene el módulo ABS-IP.
+
+### 🚀 Instalación rápida
 
 **1.** Pulsa el botón, descarga la integración y **reinicia Home Assistant**.
 
 [![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration)
 
-**2.** Cierra la app de Bentel en el móvil y pulsa este otro. Te pedirá un nombre, el **número de serie** de la central y el **PIN**: los mismos datos que usa la app.
+**2.** Cierra la app de Bentel en el móvil y pulsa este otro. Te pedirá el **número de serie** de la central y el **PIN**, los mismos que usa la app.
 
 [![Añadir la integración](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bentel_absoluta)
 
 <details>
-<summary><b>Si el botón no funciona: añadir el repositorio a mano en HACS</b></summary>
+<summary><b>Si el botón no funciona</b></summary>
 
 1. En HACS, abre el menú **⋮ → Repositorios personalizados**.
 2. Pega esta dirección y elige el tipo **Integración**:
@@ -64,137 +78,105 @@ Necesitas [HACS](https://hacs.xyz) y Home Assistant 2026.10 o posterior.
 
 </details>
 
-<details>
-<summary><b>Si ya usabas la versión de CodeEcho-dev</b></summary>
+📖 El plano, las grabaciones, la conexión local y las automatizaciones están en el **[manual de Bentel Absoluta](docs/BENTEL.md)**.
 
-1. En HACS, abre **Bentel Absoluta → ⋮ → Eliminar**. No borres la integración en *Ajustes → Dispositivos y servicios*.
-2. Instala esta con el botón de arriba y reinicia.
-
-Se conservan la configuración, las entidades y su historial.
-
-</details>
-
-## 🎛️ El panel
+## 🚨 CRA Receptora
 
 <p align="center">
-  <img src="docs/panel.png" alt="Tarjeta con el estado de la alarma, el plano, las particiones y los sensores" width="720">
+  <img src="docs/cra/monitor.png" alt="Cola de incidencias por prioridad, abonados y últimas señales" width="760">
 </p>
 
-La tarjeta viene incluida y encuentra sola tus zonas y particiones:
+**Úsala para:**
 
-1. Abre un panel y pulsa **Editar → Añadir tarjeta**.
-2. Busca **Bentel Absoluta** y guarda.
+- Tener en una sola pantalla las alarmas de varias casas, ordenadas por prioridad.
+- Seguir un plan de acción con contactos y una bitácora con la hora de todo.
+- Ver las cámaras y guardar fotos del momento en que salta una alarma.
+- Saber cuándo una central o una cámara deja de comunicar.
+- Hablar con la casa, por SIP o por teléfono.
+- Hacer simulacros sin que salte la alarma.
 
-Para que ocupe toda la página, crea una vista de tipo **Panel (una sola tarjeta)** con este contenido:
+Nunca arma ni desarma una central.
 
-```yaml
-type: custom:bentel-absoluta-card
-```
+| Qué recibe | |
+|---|---|
+| Alarmas que ya están en Home Assistant | ✅ |
+| SIA DC-09, con eventos SIA o Contact ID y cifrado AES | ✅ |
+| Contact ID por línea telefónica | ✅ Con Asterisk y un adaptador SIP |
+| Fibro (Bentel y DSC) | 🧪 En pruebas: lee los eventos, pero no sabe confirmarlos a la central |
 
-Antes de armar, te avisa si hay algo abierto.
+### 🚀 Instalación rápida
+
+**1.** Pulsa el botón, acepta añadir el repositorio y pulsa **Instalar**.
+
+[![Instalar CRA Receptora en mi Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta)
+
+**2.** Pulsa **Iniciar** y activa **Mostrar en la barra lateral**.
+
+**3.** Abre **CRA**, añade tu primer abonado y pulsa **Simulacro**.
 
 <details>
-<summary><b>Ver el panel en modo oscuro, con la alarma sonando</b></summary>
-<p align="center"><img src="docs/panel-oscuro.png" alt="La misma tarjeta en modo oscuro con una zona en alarma" width="720"></p>
+<summary><b>Si el botón no funciona</b></summary>
+
+1. Abre **Ajustes → Aplicaciones → Tienda de aplicaciones**.
+2. En el menú **⋮ → Repositorios**, pega esta dirección:
+   ```
+   https://github.com/DIAZGZA/ha-bentel-absoluta
+   ```
+3. Busca **CRA Receptora** e instálala.
+
 </details>
 
-## 🗺️ El plano de tu casa
+<details>
+<summary><b>Si ya la tenías desde el repositorio HA-CRA-Alarmas</b></summary>
 
-1. En la tarjeta, pulsa **Añadir el plano de la casa → Añadir imágenes** y elige una imagen por planta (PNG, JPG, WebP o SVG). El nombre del archivo será el de la planta.
-2. Toca un sensor, el **teclado** o la **sirena** en la lista y después su sitio en el plano. Puedes poner varias sirenas.
-   - Con **Añadir otro sensor de Home Assistant** buscas los de otras marcas: puertas, humo, inundación, cámaras, luces, persianas o cerraduras.
-3. Arrastra los que quieras mover y pulsa **Guardar**.
+La que tienes sigue funcionando, pero las versiones nuevas saldrán aquí. Home Assistant las trata como dos aplicaciones distintas:
 
-| Color | Significado |
-|---|---|
-| ⚪ Blanco | En reposo o cerrado |
-| 🟠 Naranja, con destello | Detecta movimiento o está abierto |
-| 🔴 Rojo, con destello | En alarma |
-| Borde discontinuo | Excluido o sin datos |
+- Los abonados, los contactos y el histórico **no pasan solos** a la nueva. Apúntalos antes de cambiar.
+- Para la anterior antes de iniciar la nueva, porque usan los mismos puertos.
+- No desinstales la anterior hasta comprobar que la nueva recibe las señales.
 
-Al tocar el teclado del plano puedes armar o desarmar. La sirena se pone en rojo cuando la alarma ha saltado: la central no dice si está sonando. Los sensores de otras marcas **solo se ven en el plano, no hacen saltar la alarma**.
+</details>
 
-📹 **Cámaras al saltar la alarma.** Si pones cámaras en el plano, cuando la alarma salta la tarjeta las enseña **en vivo**, arriba del todo. Primero la cámara más cercana a la zona que ha saltado y después las demás. Toca una para verla a pantalla completa.
+<details>
+<summary><b>Ver la gestión de una alarma y la versión para móvil</b></summary>
+<p align="center"><img src="docs/cra/gestion.png" alt="Plan de acción, contactos, bitácora, fotos y señales de una alarma" width="760"></p>
+<p align="center"><img src="docs/cra/movil.png" alt="Monitor y gestión de una alarma en el móvil" width="560"></p>
+</details>
 
-🎥 **Grabar al saltar la alarma.** Además de verlas, Home Assistant puede **grabar** la cámara de la zona que salta y enviar el vídeo. Lo configuras en [Opciones](#️-opciones).
+📖 Cómo programar la central, las cámaras y la voz está en el **[manual de CRA Receptora](cra_receptora/DOCS.md)**.
 
-🔒 El plano se guarda en tu Home Assistant y solo lo ven los usuarios con la sesión iniciada. Solo un administrador puede cambiarlo.
+## 🔗 Usarlos juntos
 
-## 🔔 Automatizaciones
+Con una Bentel Absoluta, instala los dos: la integración lee la central y la CRA recibe de ella la alarma, la zona y el usuario.
 
-| | |
-|---|---|
-| **Aviso al móvil** cuando salta la alarma, se arma o se desarma | [![Importar](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbentel_absoluta%2Faviso_alarma.yaml) |
-| **Te has ido sin armar**: avisa y te dice qué está abierto | [![Importar](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fblob%2Fmain%2Fblueprints%2Fautomation%2Fbentel_absoluta%2Folvido_armar.yaml) |
-
-## ⚙️ Opciones
-
-En **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️**. Hay un menú con tres apartados:
-
-**Lectura y código**
-
-| Opción | De serie |
-|---|---|
-| Cada cuánto se consultan los avisos (armado, desarmado, alarma) | 30 segundos |
-| Cada cuánto se leen todas las zonas | 10 minutos (mínimo, 2) |
-| Código para desarmar | Ninguno |
-
-Sin código, cualquier persona con acceso a tu Home Assistant puede desarmar la alarma. El código no protege la exclusión de zonas.
-
-**Grabar al saltar la alarma**
-
-Activas la grabación y asignas **una cámara a cada zona**. Cuando esa zona salta, se graba su cámara con el servicio `camera.record`. Eliges los segundos a grabar, los segundos *de antes* del disparo (si la cámara mantiene búfer) y la carpeta local (de serie `/media/bentel-absoluta`, que debe estar permitida en Home Assistant).
-
-**Dónde enviar las grabaciones**
-
-Puedes mandar el vídeo a varios sitios a la vez. Cada bloque es opcional: solo se usa si rellenas su dirección.
-
-| Destino | Lo que necesita |
-|---|---|
-| **Carpeta local** | se guarda siempre (puedes decidir si conservar la copia tras enviarla) |
-| **SMB** (carpeta de red) | servidor, recurso compartido, carpeta, usuario y contraseña |
-| **SFTP / SSH** | servidor, puerto (22), carpeta, usuario y contraseña |
-| **FTP** | servidor, puerto (21), carpeta, usuario, contraseña y si usa TLS |
-| **Correo** | servidor SMTP, puerto (587/465), usuario, contraseña, remitente y destinatario |
-
-Las contraseñas se guardan en la configuración de Home Assistant, nunca en el repositorio.
-
-## 🏠 Conexión local (sin internet)
-
-Si tu central tiene el módulo **ABS-IP** en la misma red que Home Assistant, puedes prescindir de la nube.
-
-1. Reserva en el router la dirección IP del módulo, para que no cambie.
-2. Cierra la app del móvil y el BOSS, y espera dos minutos.
-3. **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⋮ → Reconfigurar**.
-4. Escribe la IP. El puerto es el **3064**, salvo que el instalador lo cambiara.
-
-| | Nube | Local |
-|---|---|---|
-| Necesita internet | Sí | **No** |
-| Puertas y ventanas | Cada 10 minutos | **Cada 5 segundos** |
-| Dice quién ha armado | **Sí** | No |
-
-- Para volver a la nube, entra en **Reconfigurar** y deja la IP vacía.
-- La app y el BOSS tienen prioridad. Mientras estén conectados, la alarma sale «No disponible» en Home Assistant; vuelve sola uno o dos minutos después.
-- **No abras nunca el puerto 3064 en el router:** la conexión no va cifrada. Por eso tampoco funciona si la central tiene activado el cifrado en ese puerto.
+```mermaid
+flowchart LR
+  B["🛡️ Central Bentel"] --> I["Integración<br>Bentel Absoluta"]
+  I --> H["🏠 Panel, plano<br>y automatizaciones"]
+  I --> R["🚨 CRA Receptora"]
+  O["Otras alarmas<br>de Home Assistant"] --> R
+  S["Centrales con<br>SIA DC-09 o Contact ID"] --> R
+  R --> M["🖥️ Gestión y<br>aviso al móvil"]
+```
 
 ## 💡 Qué debes saber
 
-- **La central solo admite una conexión.** Mientras usas **Ver en directo**, la app del móvil no puede conectarse. Se apaga solo a los 10 minutos.
-- **Sin el modo en directo, una detección breve no se ve en el plano**, porque las zonas se leen cada varios minutos. Las alarmas sí llegan con los avisos.
-- **«Sin retardo»** arma todo al instante, sin tiempo de salida. En la tarjeta estándar de Home Assistant aparece como **Noche**.
-- Todavía no se distinguen sabotaje, batería baja ni corte de luz: solo el número de averías.
-- Si el instalador añade zonas a la central, aparecen solas en la siguiente lectura.
-- Sin la conexión local, usa la nube de Bentel, que no es pública ni está documentada. Puede variar según la central.
+- **Sin luz o sin red no hay avisos.** Pon Home Assistant y el router en un SAI.
+- **La central Bentel solo admite una conexión a la vez.** Mientras la usa la app del móvil, Home Assistant espera, y al revés.
+- **La CRA no se ha probado con centrales reales por SIA DC-09 ni por teléfono**, solo con una central simulada y un Asterisk real.
+- **Cada proyecto tiene su propia versión.** Las [versiones publicadas](https://github.com/DIAZGZA/ha-bentel-absoluta/releases) son las de la integración; los cambios de la CRA están en [su historial](cra_receptora/CHANGELOG.md).
 
 ## 🆘 Ayuda
 
-Abre una [incidencia](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) con el archivo de diagnóstico. Se quitan el PIN, el código, el número de serie y el nombre, pero **sí aparecen los nombres de tus zonas**: revísalo antes de publicarlo.
+Abre una [incidencia](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) y di cuál de los dos usas. Quita antes claves, teléfonos, direcciones, números de abonado y nombres de zonas.
 
-## 🙏 Créditos
+<sub>Todos los nombres, teléfonos e imágenes de estas páginas son inventados.</sub>
 
-- Conexión local: protocolo ITv2 de [valerix85/bentelalarm_for_ha](https://github.com/valerix85/bentelalarm_for_ha), licencia MIT.
+## 🙏 Créditos y licencias
 
-Parte del trabajo de **[CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta)**, que descifró la conexión con la central y creó la integración original.
+| Proyecto | Licencia | Basado en |
+|---|---|---|
+| Bentel Absoluta | [GPL-3.0](LICENSE) | [CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta), que descifró la conexión con la central y creó la integración original. Conexión local: protocolo ITv2 de [valerix85](https://github.com/valerix85/bentelalarm_for_ha) (MIT) |
+| CRA Receptora | [MIT](cra_receptora/LICENSE) | Proyecto propio |
 
-Licencia [GPL-3.0](LICENSE). Bentel y Absoluta son marcas de sus propietarios.
+Bentel, Absoluta, DSC y Home Assistant son marcas de sus propietarios.

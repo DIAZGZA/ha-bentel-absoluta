@@ -1,0 +1,9 @@
+configuration:
+  registro:
+    name: Log detail
+    description: How much is written to the Log tab. Use "detalle" only to look for a problem.
+network:
+  9500/tcp: SIA DC-09 and Contact ID signals over TCP
+  9500/udp: SIA DC-09 and Contact ID signals over UDP
+  4573/tcp: Phone line, for Asterisk (set 4573 only if you use it)
+  3061/udp: Fibro (experimental)

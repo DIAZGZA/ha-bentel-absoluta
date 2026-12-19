@@ -2,11 +2,11 @@
   <img src="custom_components/bentel_absoluta/brand/logo@2x.png" alt="Ha-Bentel for Home Assistant" width="520">
 </p>
 
-<h1 align="center">🛡️ Bentel Absoluta alarm</h1>
+<h1 align="center">🛡️ Alarms for Home Assistant</h1>
 
 <p align="center">
-  Control your Bentel Absoluta alarm from Home Assistant<br>
-  and see on your own floor plan which sensor is active.
+  Two projects in one repository:<br>
+  <b>control your Bentel Absoluta alarm</b> and <b>run your own alarm receiving centre</b>.
 </p>
 
 <p align="center">
@@ -14,61 +14,50 @@
 </p>
 
 > [!IMPORTANT]
-> **Unofficial** integration, not related to Bentel. Use it as an extra: your siren, keypad and the panel's own app remain the main ones.
+> **Unofficial** projects, not related to Bentel. Use them as an extra: your siren, keypad and the panel's own app remain the main ones. CRA Receptora is **not a certified receiving centre** and does not call the police.
 
-## ✨ Features
+## 🧭 Which one do I need?
 
-- Arm and disarm the whole house or each partition: away, stay or no delay.
-- State of every zone, zones in alarm, and zone bypass.
-- Floor plan with your sensors, keypad and sirens, plus sensors, cameras and lights from other brands, which light up when they detect. Those other devices are only shown: they do not trigger the alarm.
-- Live view: instant changes for 10 minutes, when you need them.
-- Panel history, an event entity and two ready-made automations.
-- Optional code to disarm, and also to arm if you want.
+| | 🛡️ Bentel Absoluta | 🚨 CRA Receptora |
+|---|---|---|
+| **What it is for** | Arm, disarm and watch your Bentel alarm | Receive and handle the signals of one or more alarms |
+| **Which alarms** | Bentel Absoluta only | Any alarm already in Home Assistant, or sending SIA DC-09 or Contact ID |
+| **What it is** | Integration, installed with HACS | App (formerly "add-on") |
+| **You need** | HACS and Home Assistant 2026.10 or later | Home Assistant OS |
+| **Folder** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) |
+| **Manual** | [Open](docs/BENTEL.en.md) | [Open](cra_receptora/DOCS.md) (Spanish) |
+| **Install** | [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Install CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
 
-## 🚀 Quick install
+They are independent: you can install just one.
 
-You need [HACS](https://hacs.xyz) and Home Assistant 2026.10 or later.
+## 🛡️ Bentel Absoluta
 
-1. Download the integration and **restart Home Assistant**.
-
-   [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration)
+1. Press the HACS button above, download the integration and **restart Home Assistant**.
 2. Close the Bentel mobile app and add the integration with your panel's **serial number** and **PIN**.
 
    [![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=bentel_absoluta)
 
-**Coming from the CodeEcho-dev version?** Remove it in HACS only, not in *Devices & services*, then install this one and restart. Your settings and history are kept.
+The floor plan, the local connection and the dashboard card are covered in the [manual](docs/BENTEL.en.md).
 
-## 🎛️ Dashboard card
+## 🚨 CRA Receptora
 
-<p align="center"><img src="docs/panel.png" alt="Card with the alarm, floor plan, partitions and sensors" width="720"></p>
+A prioritised alarm queue with an action plan, contacts, cameras, voice and supervision. It never arms or disarms a panel.
 
-Edit a dashboard, choose **Add card** and look for **Bentel Absoluta**, or use:
+1. Press the install button above, accept the repository and press **Install**.
+2. Press **Start** and turn on **Show in sidebar**.
+3. Open **CRA**, add your first subscriber and run a drill (**Simulacro**).
 
-```yaml
-type: custom:bentel-absoluta-card
-```
+**Already installed from HA-CRA-Alarmas?** It keeps working, but new versions will be published here. Home Assistant treats them as two different apps: your data does not move by itself, and both use the same ports, so stop the old one before starting the new one.
 
-To set up the plan, press **Add your floor plan → Add images**, choose one image per floor, then tap each sensor and its place. The plan stays in your Home Assistant and only signed-in users can see it.
+SIA DC-09 and phone-line reception have only been tested with a simulated panel and a real Asterisk. Fibro is experimental: events are read but cannot be acknowledged to the panel.
 
-## 🏠 Local connection (no internet)
+## 🔗 Using both
 
-If the panel's **ABS-IP** module is on the same network as Home Assistant, the cloud is not needed: close the mobile app and BOSS, wait two minutes, then go to **Settings → Devices & services → Bentel Absoluta → ⋮ → Reconfigure** and enter its IP address (port **3064**). Zones are read every 5 seconds. Leave the address empty to go back to the cloud.
+With a Bentel Absoluta, install both: the integration reads the panel, and CRA Receptora gets the alarm, the zone and the user from it.
 
-The mobile app and BOSS take priority, so the alarm is unavailable while they are connected. Events do not say who armed. Never open port 3064 to the internet: the connection is not encrypted.
+## 🙏 Credits and licences
 
-## 💡 Good to know
+- **Bentel Absoluta:** [GPL-3.0](LICENSE). Based on the work of [CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta). Local connection: ITv2 protocol by [valerix85](https://github.com/valerix85/bentelalarm_for_ha) (MIT).
+- **CRA Receptora:** [MIT](cra_receptora/LICENSE).
 
-- The panel accepts **one connection at a time**. While the live view is on, the mobile app cannot connect.
-- Without the live view, zones are read every 10 minutes (2 at least), so a brief detection is not shown. Alarms do arrive, every 30 seconds.
-- "No delay" appears as **Night** in Home Assistant's standard alarm card.
-- Without a code, anyone with access to your Home Assistant can disarm the alarm. The code does not protect zone bypass.
-- Tamper, low battery and mains loss are not told apart yet: only the number of warnings.
-- Diagnostics leave out the PIN, code, serial and name, but **include your zone names**. Check the file before sharing it.
-
-## 🙏 Credits
-
-- Local connection: ITv2 protocol by [valerix85/bentelalarm_for_ha](https://github.com/valerix85/bentelalarm_for_ha), MIT licence.
-
-Based on the work of **[CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta)**, who worked out how to talk to the panel and created the original integration.
-
-[GPL-3.0](LICENSE) licence. Bentel and Absoluta are trademarks of their owners.
+Bentel, Absoluta, DSC and Home Assistant are trademarks of their owners.
