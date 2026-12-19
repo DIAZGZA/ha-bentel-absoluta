@@ -48,6 +48,10 @@ from .api import (
     generate_client_id,
 )
 from .const import (
+    ALEXA_COMMAND,
+    ALEXA_ENABLED,
+    ALEXA_ENTITY,
+    CONF_ALEXA,
     CONF_CLIENT_ID,
     CONF_CODE,
     CONF_CODE_ARM,
@@ -311,7 +315,7 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
         return all_zone_ids(data.data) if data and data.data else {}
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        return self.async_show_menu(step_id="init", menu_options=["ajustes", "grabacion", "destinos"])
+        return self.async_show_menu(step_id="init", menu_options=["ajustes", "grabacion", "destinos", "alexa"])
 
     async def async_step_ajustes(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         errors: dict[str, str] = {}
@@ -398,6 +402,39 @@ class BentelAbsolutaOptionsFlow(OptionsFlowWithReload):
             data_schema=vol.Schema(schema),
             description_placeholders={"zonas": legend},
         )
+
+    async def async_step_alexa(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Which Echo calls, and what it is told."""
+        errors: dict[str, str] = {}
+        values = dict(self.config_entry.options.get(CONF_ALEXA) or {})
+        if user_input is not None:
+            values = {
+                ALEXA_ENABLED: user_input[ALEXA_ENABLED],
+                ALEXA_ENTITY: user_input.get(ALEXA_ENTITY, ""),
+                ALEXA_COMMAND: user_input.get(ALEXA_COMMAND, "").strip(),
+            }
+            if not values[ALEXA_ENABLED] or (values[ALEXA_ENTITY] and values[ALEXA_COMMAND]):
+                return self._merge({CONF_ALEXA: values})
+            errors["base"] = "alexa_incomplete"
+        schema = vol.Schema(
+            {
+                vol.Required(ALEXA_ENABLED, default=values.get(ALEXA_ENABLED, False)): BooleanSelector(),
+                vol.Optional(
+                    ALEXA_ENTITY, description={"suggested_value": values.get(ALEXA_ENTITY) or None}
+                ): EntitySelector(
+                    EntitySelectorConfig(
+                        filter=[
+                            {"domain": "media_player", "integration": "alexa_media"},
+                            {"domain": "media_player", "integration": "alexa_devices"},
+                        ]
+                    )
+                ),
+                vol.Optional(
+                    ALEXA_COMMAND, description={"suggested_value": values.get(ALEXA_COMMAND)}
+                ): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="alexa", data_schema=schema, errors=errors)
 
     async def async_step_destinos(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Where to send each clip: a local copy is always kept per the grabación step.

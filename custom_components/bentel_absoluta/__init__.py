@@ -17,6 +17,7 @@ from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
+from .alexa import AlexaCall
 from .api import BentelAbsolutaApiClient
 from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator, cleared_store, sync_store
@@ -44,6 +45,7 @@ class BentelAbsolutaData:
     api: BentelAbsolutaApiClient
     coordinator: BentelAbsolutaCoordinator
     gestor_grabacion: GestorGrabacion | None = None
+    alexa: AlexaCall | None = None
 
 
 type BentelAbsolutaConfigEntry = ConfigEntry[BentelAbsolutaData]
@@ -84,6 +86,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntr
     gestor = GestorGrabacion(hass, entry, coordinator)
     entry.async_on_unload(gestor.start())
     entry.runtime_data.gestor_grabacion = gestor
+
+    # Ask an Echo to call a contact.
+    alexa = AlexaCall(hass, entry, coordinator)
+    entry.async_on_unload(alexa.start())
+    entry.runtime_data.alexa = alexa
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True

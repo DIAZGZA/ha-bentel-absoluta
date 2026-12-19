@@ -50,6 +50,12 @@ type: custom:bentel-absoluta-card
 
 To set up the plan, press **Add your floor plan → Add images**, choose one image per floor, then tap each sensor and its place. The plan stays in your Home Assistant and only signed-in users can see it.
 
+## 📞 Calling through Alexa
+
+When the alarm goes off, an Echo in the house can call a contact to listen and talk, with video if it has a screen. Set it up in **Options → Call through Alexa** with Alexa Media Player or Alexa Devices, then press **Test the Alexa call**. The phrase is what you would say out loud, such as `call Ana`.
+
+It needs the internet and Amazon, and nothing confirms that the call was made: use it as an extra, not instead of notifications. If you also run CRA Receptora, set it up in only one of them.
+
 ## 🧹 Clearing notifications and alarms
 
 **Clear notifications** empties the list in Home Assistant; the panel keeps its own log. **Clear alarm memory**, only with the local connection, asks the panel to forget which zones went off. Disarm first. Neither arms nor disarms anything.

@@ -172,6 +172,30 @@ Puedes mandar el vídeo a varios sitios a la vez. Cada bloque es opcional: solo 
 
 Las contraseñas se guardan en la configuración de Home Assistant, nunca en el repositorio.
 
+## 📞 Llamar por Alexa
+
+Cuando salta la alarma, un Echo de la casa llama a un contacto para que escuche y hable.
+
+1. Instala **Alexa Media Player** o **Alexa Devices** en Home Assistant.
+2. Abre **Ajustes → Dispositivos y servicios → Bentel Absoluta → ⚙️ → Llamar por Alexa**.
+3. Elige el Echo, escribe la frase y guarda.
+4. Pulsa el botón **Probar la llamada de Alexa** de la central.
+
+**La frase** es lo que dirías en voz alta, sin «Alexa»:
+
+| Quieres | Prueba con |
+|---|---|
+| Llamada de voz (probada con Alexa Media Player) | `llama a Ana` |
+| Videollamada, con un Echo con pantalla | `haz una videollamada a Ana` |
+| Que el contacto entre sin que nadie descuelgue | `haz drop in en Ana`, si os habéis dado permiso en la app Alexa |
+
+**Antes:** el contacto tiene que estar en **Comunicar** de tu app Alexa y tener activadas las llamadas. Le sonará en su app Alexa. Di primero la frase en voz alta al Echo: si así no llama, tampoco lo hará desde aquí.
+
+- Depende de internet y de Amazon, y **no hay forma de saber si la llamada se ha hecho**. Úsalo como un extra, no en lugar de los avisos del móvil.
+- El Echo suena al llamar: quien esté en la casa lo oirá.
+- Amazon puede dejar de permitirlo en cualquier momento.
+- Si también usas la CRA Receptora, configúralo **solo en una de las dos**. Si no, llamarían las dos.
+
 ## 🏠 Conexión local (sin internet)
 
 Si tu central tiene el módulo **ABS-IP** en la misma red que Home Assistant, puedes prescindir de la nube.

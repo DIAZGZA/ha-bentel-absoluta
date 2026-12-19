@@ -50,7 +50,8 @@
         "menu_options": {
           "ajustes": "Lectura y código",
           "grabacion": "Grabar al saltar la alarma",
-          "destinos": "Dónde enviar las grabaciones"
+          "destinos": "Dónde enviar las grabaciones",
+          "alexa": "Llamar por Alexa"
         }
       },
       "ajustes": {
@@ -109,10 +110,24 @@
           "email_to": "Correo · para",
           "email_tls": "Correo · usar STARTTLS"
         }
+      },
+      "alexa": {
+        "title": "Llamar por Alexa",
+        "description": "Cuando salta la alarma, un Echo de la casa llama a un contacto para que pueda escuchar y hablar. Si tiene pantalla, puede ser una videollamada.\n\nDepende de internet y de Amazon: úsalo como un extra, no en lugar de los avisos. Después de guardar, pruébalo con el botón **Probar la llamada de Alexa** de la central.",
+        "data": {
+          "enabled": "Llamar cuando salte la alarma",
+          "entity_id": "Echo que llama",
+          "command": "Qué se le dice a Alexa"
+        },
+        "data_description": {
+          "entity_id": "De Alexa Media Player o de Alexa Devices.",
+          "command": "Como lo dirías en voz alta, sin «Alexa». Por ejemplo: llama a Ana. El nombre tiene que ser el que aparece en los contactos de la app Alexa."
+        }
       }
     },
     "error": {
-      "snapshot_interval_too_low": "El intervalo de lectura completa es demasiado corto: podría interrumpir la conexión de la app del móvil."
+      "snapshot_interval_too_low": "El intervalo de lectura completa es demasiado corto: podría interrumpir la conexión de la app del móvil.",
+      "alexa_incomplete": "Elige el Echo y escribe qué se le dice a Alexa."
     }
   },
   "entity": {
@@ -150,6 +165,9 @@
       },
       "clear_alarm_memory": {
         "name": "Borrar memoria de alarma"
+      },
+      "test_alexa": {
+        "name": "Probar la llamada de Alexa"
       }
     },
     "event": {
@@ -218,6 +236,9 @@
     },
     "alarm_in_progress": {
       "message": "Hay una alarma en curso. Desarma antes de borrar la memoria de alarma."
+    },
+    "alexa_unavailable": {
+      "message": "El Echo no responde. Comprueba que esté encendido y conectado en Home Assistant."
     }
   }
 }

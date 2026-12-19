@@ -277,7 +277,8 @@ function verAbonados() {
         ["Plan de acción", `${lineas(a.notas).length} pasos`], ["Contactos", a.contactos.length], ["Cámaras", Object.keys(a.camaras).length]]
         .flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v)])),
       h("div", { class: "acciones" }, boton("Editar", () => editar(a), "suave"), botonCamaras(a), botonVoz(a),
-        boton("Simulacro", accion(() => api(`abonados/${a.id}/simulacro`, "POST", { tipo: "alarma" }).then(() => ir("monitor"))), "suave")))))
+        boton("Simulacro", accion(() => api(`abonados/${a.id}/simulacro`, "POST", { tipo: "alarma" }).then(() => ir("monitor"))), "suave"),
+        a.alexa ? boton("Probar Alexa", accion(() => api(`abonados/${a.id}/alexa`, "POST", {}).then(() => avisar(`Enviado a Alexa: «${a.alexa_frase}»`))), "suave") : null))))
       : vacio("Todavía no hay ninguno."),
   ];
 }
@@ -318,12 +319,15 @@ function editar(a = {}) {
       if (ev.target.checked) ojos.set(id, zonas.value.split(",")); else ojos.delete(id);
     } }), c.nombre), zonas);
   }) : h("p", { class: "ayuda" }, "Home Assistant no tiene cámaras. Añádelas primero allí.");
+  const altavoces = { ...(a.alexa ? { [a.alexa]: { nombre: a.alexa } } : {}), ...estado.ha.altavoces };
+  const fraseAlexa = h("label", {}, "Qué se le dice a Alexa", h("input", { name: "alexa_frase", value: a.alexa_frase || "", maxlength: 100, placeholder: "llama a Ana" }),
+    h("small", {}, "Como lo dirías en voz alta, sin «Alexa». El nombre, igual que en los contactos de la app Alexa."));
   const numeroVoz = h("label", {}, "Número o dirección", h("input", { name: "voz", value: a.voz || "", maxlength: 130 }));
-  const mostrar = () => { soloIp.hidden = f.origen.value === "ha"; soloHa.hidden = !soloIp.hidden; numeroVoz.hidden = !f.voz_modo.value; };
+  const mostrar = () => { soloIp.hidden = f.origen.value === "ha"; soloHa.hidden = !soloIp.hidden; numeroVoz.hidden = !f.voz_modo.value; fraseAlexa.hidden = !f.alexa.value; };
   const f = h("form", { novalidate: true, onsubmit: enviar(async () => {
       const datos = { numero: f.numero.value, nombre: f.nombre.value, direccion: f.direccion.value, origen: f.origen.value, supervision: f.supervision.value, notas: f.notas.value,
         clave: f.clave.value, quitar_clave: !!f.quitar_clave?.checked, entidades: [...elegidas], bentel: f.bentel.checked, en_prueba: f.en_prueba.checked,
-        telefono: f.telefono.checked, voz_modo: f.voz_modo.value, voz: f.voz.value, camaras: Object.fromEntries(ojos), contactos: lineas(f.contactos.value).map(aContacto),
+        telefono: f.telefono.checked, voz_modo: f.voz_modo.value, voz: f.voz.value, alexa: f.alexa.value, alexa_frase: f.alexa_frase.value, camaras: Object.fromEntries(ojos), contactos: lineas(f.contactos.value).map(aContacto),
         zonas: aMapa(f.zonas.value, "Zonas"), usuarios: aMapa(f.usuarios.value, "Usuarios"), areas: aMapa(f.areas.value, "Áreas") };
       await api(a.id ? `abonados/${a.id}` : "abonados", a.id ? "PUT" : "POST", datos);
       $("ventana").close(); await cargar();
@@ -348,7 +352,10 @@ function editar(a = {}) {
     seccion("Cámaras y voz", false,
       h("fieldset", {}, h("legend", {}, "Cámaras de Home Assistant"), listaCamaras, h("p", { class: "ayuda" }, "Al saltar una alarma se guardan cinco fotos de cada una. La que ve la zona sale primero.")),
       h("div", { class: "dos" }, h("label", {}, "Hablar con la casa", h("select", { name: "voz_modo", onchange: () => mostrar() },
-        [["", "No"], ["ha", "SIP, desde Home Assistant"], ["sip", "SIP, con otra aplicación"], ["tel", "Llamada de teléfono"]].map(([v, t]) => h("option", { value: v, selected: (a.voz_modo || "") === v }, t)))), numeroVoz)),
+        [["", "No"], ["ha", "SIP, desde Home Assistant"], ["sip", "SIP, con otra aplicación"], ["tel", "Llamada de teléfono"]].map(([v, t]) => h("option", { value: v, selected: (a.voz_modo || "") === v }, t)))), numeroVoz),
+      h("div", { class: "dos" }, h("label", {}, "Llamar por Alexa al saltar la alarma", h("select", { name: "alexa", onchange: () => mostrar() },
+        h("option", { value: "" }, "No"), Object.entries(altavoces).sort((x, y) => x[1].nombre.localeCompare(y[1].nombre)).map(([id, e]) => h("option", { value: id, selected: a.alexa === id }, e.nombre))),
+        h("small", {}, "Elige un Echo de esa casa, de Alexa Media Player. No llama en los simulacros.")), fraseAlexa)),
     h("div", { class: "acciones" }, h("button", {}, "Guardar"), boton("Cancelar", () => $("ventana").close(), "suave"),
       a.id ? boton("Borrar", accion(async () => {
         if (!confirm(`¿Borrar el abonado ${a.nombre}? Sus señales se conservan.`)) return;

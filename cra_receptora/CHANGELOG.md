@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.6.0
+
+- **Nuevo: llamar por Alexa al saltar la alarma.** En la ficha de cada abonado, en **Cámaras y voz**, eliges el Echo de esa casa y la frase, por ejemplo «llama a Ana». Necesita Alexa Media Player.
+- **Probar Alexa**, en la ficha, hace la llamada sin una alarma. Los simulacros no llaman.
+- Queda apuntado en la bitácora de la incidencia.
+- La llamada de voz está probada con un Echo real y Alexa Media Player. La receptora no puede saber si el contacto ha contestado: úsalo como un extra, no en lugar de los avisos.
+
 ## 0.5.0
 
 - **Nuevo: exportar e importar los datos**, en **Ajustes**. Pasa a otra receptora los abonados, con sus contactos, cámaras y claves, los ajustes y, si quieres, el histórico. Las fotos no se incluyen.

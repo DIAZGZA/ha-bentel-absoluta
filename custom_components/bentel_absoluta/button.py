@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from homeassistant.components.button import ButtonEntity
+from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from . import BentelAbsolutaConfigEntry
-from .const import CONF_NAME, CONF_SERIAL
+from .alexa import AlexaCall
+from .const import CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator
 from .entity import BentelAbsolutaEntity, panel_device_info
 from .local import LocalCoordinator
@@ -25,6 +28,12 @@ async def async_setup_entry(
     # The cloud has no known order for this one.
     if isinstance(coordinator, LocalCoordinator):
         buttons.append(BentelAbsolutaClearMemory(coordinator, *device))
+    alexa = entry.runtime_data.alexa
+    registry = er.async_get(hass)
+    if alexa and alexa.configured:
+        buttons.append(BentelAbsolutaTestAlexa(coordinator, *device, alexa))
+    elif old := registry.async_get_entity_id("button", DOMAIN, f"{device[0]}:test_alexa"):
+        registry.async_remove(old)
     async_add_entities(buttons)
 
 
@@ -71,3 +80,25 @@ class BentelAbsolutaClearMemory(BentelAbsolutaEntity, ButtonEntity):
 
     async def async_press(self) -> None:
         await self.coordinator.async_clear_alarm_memory()
+
+
+class BentelAbsolutaTestAlexa(BentelAbsolutaEntity, ButtonEntity):
+    """Makes the Alexa call now, to try it without setting the alarm off."""
+
+    _attr_translation_key = "test_alexa"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(
+        self, coordinator: BentelAbsolutaCoordinator, serial: str, name: str, alexa: AlexaCall
+    ) -> None:
+        super().__init__(coordinator, f"{serial}:test_alexa")
+        self._attr_device_info = panel_device_info(serial, name)
+        self._alexa = alexa
+
+    @property
+    def available(self) -> bool:
+        """It does not need the panel."""
+        return True
+
+    async def async_press(self) -> None:
+        await self._alexa.async_call()

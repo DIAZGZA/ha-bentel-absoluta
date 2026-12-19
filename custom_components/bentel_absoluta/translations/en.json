@@ -50,7 +50,8 @@
         "menu_options": {
           "ajustes": "Polling and code",
           "grabacion": "Record on alarm",
-          "destinos": "Where to send the recordings"
+          "destinos": "Where to send the recordings",
+          "alexa": "Call through Alexa"
         }
       },
       "ajustes": {
@@ -109,10 +110,24 @@
           "email_to": "Email · to",
           "email_tls": "Email · use STARTTLS"
         }
+      },
+      "alexa": {
+        "title": "Call through Alexa",
+        "description": "When the alarm goes off, an Echo in the house calls a contact, so that they can listen and talk. With a screen it can be a video call.\n\nIt needs the internet and Amazon: use it as an extra, not instead of the notifications. After saving, try it with the **Test the Alexa call** button of the panel.",
+        "data": {
+          "enabled": "Call when the alarm goes off",
+          "entity_id": "Echo that calls",
+          "command": "What Alexa is told"
+        },
+        "data_description": {
+          "entity_id": "From Alexa Media Player or Alexa Devices.",
+          "command": "As you would say it out loud, without \"Alexa\". For example: call Ana. The name has to be the one in the contacts of the Alexa app."
+        }
       }
     },
     "error": {
-      "snapshot_interval_too_low": "The full status refresh interval is too low - a short interval means this integration opens a session on the panel more often, which can interrupt the mobile app's own connection."
+      "snapshot_interval_too_low": "The full status refresh interval is too low - a short interval means this integration opens a session on the panel more often, which can interrupt the mobile app's own connection.",
+      "alexa_incomplete": "Choose the Echo and write what Alexa is told."
     }
   },
   "entity": {
@@ -150,6 +165,9 @@
       },
       "clear_alarm_memory": {
         "name": "Clear alarm memory"
+      },
+      "test_alexa": {
+        "name": "Test the Alexa call"
       }
     },
     "event": {
@@ -218,6 +236,9 @@
     },
     "alarm_in_progress": {
       "message": "An alarm is in progress. Disarm before clearing the alarm memory."
+    },
+    "alexa_unavailable": {
+      "message": "The Echo does not answer. Check that it is on and connected in Home Assistant."
     }
   }
 }

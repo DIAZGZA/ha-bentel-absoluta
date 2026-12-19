@@ -1,5 +1,5 @@
 name: CRA Receptora
-version: "0.5.0"
+version: "0.6.0"
 slug: cra_receptora
 description: Receptora de alarmas propia, con SIA DC-09, Contact ID y cifrado AES
 url: https://github.com/DIAZGZA/ha-bentel-absoluta

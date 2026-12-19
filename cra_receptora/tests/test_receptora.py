@@ -853,3 +853,78 @@ def test_wrong_file_changes_nothing(tmp_path, monkeypatch, change):
         assert len(await box.core.store.run(box.core.store.accounts)) == 1
 
     asyncio.run(moved(tmp_path, "una", steps))
+
+
+# ── Alexa ──
+def test_alexa_calls_on_a_real_alarm_only(tmp_path):
+    from aiohttp import web
+
+    from app.ha import HomeAssistant
+
+    async def go():
+        async with Box(tmp_path, alexa="media_player.echo", alexa_frase="llama a Ana") as box:
+            from aiohttp import ClientSession
+
+            said, state = [], {"state": "idle"}
+
+            async def order(request):
+                said.append(await request.json())
+                return web.json_response([])
+
+            async def event(_):
+                return web.json_response({})
+
+            async def read(_):
+                return web.json_response(state)
+
+            app = web.Application()
+            app.router.add_post("/api/services/media_player/play_media", order)
+            app.router.add_post("/api/events/{name}", event)
+            app.router.add_get("/api/states/media_player.echo", read)
+            runner = web.AppRunner(app)
+            await runner.setup()
+            await web.TCPSite(runner, "127.0.0.1", 0).start()
+            ha = HomeAssistant(box.core)
+            ha._base = f"http://127.0.0.1:{runner.addresses[0][1]}"
+
+            async def settle():
+                while ha._tasks:
+                    await asyncio.sleep(0.01)
+
+            async with ClientSession() as ha._session:
+                who = await box.store.run(box.store.account, box.id)
+                await box.core.incident(who, "alarma", "Robo", time.time(), True)  # a drill
+                await settle()
+                assert not said
+                await box.send("ADM-CID", 1, "1234", "#1234|1301 00 000")  # a fault
+                await settle()
+                assert not said
+                await box.send("ADM-CID", 2, "1234", "#1234|1131 01 015")
+                await box.send("ADM-CID", 3, "1234", "#1234|1131 01 016")  # the same alarm goes on
+                await settle()
+                assert said == [{"entity_id": "media_player.echo", "media_content_type": "custom", "media_content_id": "llama a Ana"}]
+                [incident] = [i for i in await box.incidents() if i["tipo"] == "alarma" and not i["prueba"]]
+                record = await box.store.run(box.store.record, incident["id"])
+                assert any("llama a Ana" in line["texto"] for line in record["bitacora"])
+                await box.core.tell("incidencia", {**incident, "nueva": False})  # somebody attends it
+                await settle()
+                assert len(said) == 1
+                ha._alarm_seen[incident["id"]] -= 700  # hours later, with the incident still open
+                await box.send("ADM-CID", 4, "1234", "#1234|1131 01 015")
+                await settle()
+                assert len(said) == 2
+                state["state"] = "unavailable"
+                assert not await ha.ask_alexa("media_player.echo", "llama a Ana") and len(said) == 2
+            await runner.cleanup()
+    asyncio.run(go())
+
+
+def test_alexa_needs_a_phrase():
+    from aiohttp import web
+
+    from app.web import Web
+
+    for wrong in ({"alexa": "media_player.echo"}, {"alexa": "light.sala", "alexa_frase": "llama a Ana"}):
+        with pytest.raises(web.HTTPException):
+            Web._extras(wrong)
+    assert Web._extras({"alexa": "media_player.echo", "alexa_frase": "llama a Ana"})["alexa"] == "media_player.echo"

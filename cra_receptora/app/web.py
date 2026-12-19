@@ -33,6 +33,7 @@ _INGRESS = "172.30.32.2"
 _NUMBER = re.compile(r"^[0-9A-F]{1,16}$")
 _ENTITY = re.compile(r"^alarm_control_panel\.[a-z0-9_]+$")
 _CAMERA = re.compile(r"^camera\.[a-z0-9_]+$")
+_SPEAKER = re.compile(r"^media_player\.[a-z0-9_]+$")
 _PHONE = re.compile(r"^\+?[0-9 ]{3,20}$")
 # How each way of talking writes its number.
 _VOICE = {"ha": re.compile(r"^[0-9*#]{1,20}$"), "sip": re.compile(r"^[\w.+*-]{1,40}(@[\w.-]{1,80})?$", re.ASCII), "tel": _PHONE}
@@ -133,6 +134,7 @@ class Web:
         app.router.add_put(r"/api/abonados/{id:\d+}", self._save_account)
         app.router.add_delete(r"/api/abonados/{id:\d+}", self._delete_account)
         app.router.add_post(r"/api/abonados/{id:\d+}/simulacro", self._drill)
+        app.router.add_post(r"/api/abonados/{id:\d+}/alexa", self._try_alexa)
         app.router.add_get(r"/api/abonados/{id:\d+}/camara/{camara}", self._camera)
         app.router.add_get(r"/api/fotos/{id:\d+}", self._photo)
         app.router.add_get(r"/api/incidencias/{id:\d+}", self._record)
@@ -188,7 +190,8 @@ class Web:
             "incidencias": await self._run(self._store.incidents),
             "desconocidos": await self._run(self._store.unknowns),
             "ajustes": self._core.settings,
-            "ha": {"conectado": self._ha.connected, "alarmas": self._ha.panels, "camaras": self._ha.cameras},
+            "ha": {"conectado": self._ha.connected, "alarmas": self._ha.panels, "camaras": self._ha.cameras,
+                   "altavoces": self._ha.speakers},
             "telefono": self._phone.last,
         })
 
@@ -300,7 +303,10 @@ class Web:
         mode, voice = data.get("voz_modo") or "", _text(data.get("voz"), 130)
         if mode and (mode not in _VOICE or not _VOICE[mode].match(voice)):
             raise _bad("El número para hablar con la casa no es válido")
-        return {"contactos": people, "direccion": _text(data.get("direccion"), 150),
+        echo, phrase = str(data.get("alexa") or ""), _text(data.get("alexa_frase"), 100)
+        if echo and (not _SPEAKER.match(echo) or not phrase):
+            raise _bad("Para llamar por Alexa, elige el Echo y escribe qué se le dice")
+        return {"alexa": echo, "alexa_frase": phrase if echo else "", "contactos": people, "direccion": _text(data.get("direccion"), 150),
                 "camaras": {c: [t for z in zones if (t := _text(z, 60))] for c, zones in cameras.items()},
                 "telefono": int(bool(data.get("telefono"))), "voz_modo": mode, "voz": voice if mode else ""}
 
@@ -319,6 +325,14 @@ class Web:
         kind = (await self._json(request)).get("tipo")
         event = Event("TEST", "Falta de corriente", AVERIA) if kind == "averia" else Event("TEST", "Robo", ALARMA, name="Zona de prueba")
         await self._core.emit(account, event, "Simulacro", simulated=True)
+        return web.json_response({})
+
+    async def _try_alexa(self, request: web.Request) -> web.Response:
+        account = await self._run(self._store.account, int(request.match_info["id"]))
+        if not account or not account["alexa"]:
+            raise _bad("Este abonado no tiene llamada por Alexa", 404)
+        if not await self._ha.ask_alexa(account["alexa"], account["alexa_frase"]):
+            raise _bad("El Echo no responde en Home Assistant")
         return web.json_response({})
 
     # ── incidents ──

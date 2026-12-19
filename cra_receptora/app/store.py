@@ -61,6 +61,8 @@ NEW_COLUMNS = {
     "voz_modo": "TEXT NOT NULL DEFAULT ''",
     "contactos": "TEXT NOT NULL DEFAULT '[]'",
     "direccion": "TEXT NOT NULL DEFAULT ''",
+    "alexa": "TEXT NOT NULL DEFAULT ''",  # the Echo of the house
+    "alexa_frase": "TEXT NOT NULL DEFAULT ''",  # what it is told when the alarm goes off
 }
 DEFAULTS: dict[str, Any] = {
     "tolerancia": 120,  # seconds an encrypted message may be off the clock

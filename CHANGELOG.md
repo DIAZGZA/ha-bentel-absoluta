@@ -1,5 +1,12 @@
 # Historial de cambios
 
+## 0.8.0 · 19/12/2026
+
+- **Nuevo: llamar por Alexa.** Cuando salta la alarma, un Echo de la casa llama a un contacto para que pueda escuchar y hablar, con vídeo si el Echo tiene pantalla. Está en **Opciones → Llamar por Alexa**.
+- **Nuevo botón «Probar la llamada de Alexa»**, para comprobarlo sin hacer saltar la alarma.
+- Sirve con Alexa Media Player y con la integración oficial Alexa Devices. Llama una vez por alarma, aunque salten varias zonas.
+- La llamada de voz está probada con un Echo real y Alexa Media Player. Home Assistant no puede saber si el contacto ha contestado: úsalo como un extra, no en lugar de los avisos.
+
 ## 0.7.0 · 19/12/2026
 
 - **Nuevo: «Borrar avisos».** Vacía la lista de últimos avisos de la tarjeta. También es un botón (`button`) para tus automatizaciones. Solo los quita de Home Assistant: la central conserva su historial.

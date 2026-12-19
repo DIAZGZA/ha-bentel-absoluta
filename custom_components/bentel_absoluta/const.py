@@ -32,6 +32,11 @@ MIN_SNAPSHOT_INTERVAL = 120  # seconds (2 minutes) - enforced floor
 # The whole recording configuration lives under this single options key, as
 # a dict, so the existing options (intervals, code) are never disturbed.
 CONF_RECORD = "record"
+# An Echo that calls a contact when the alarm goes off.
+CONF_ALEXA = "alexa"
+ALEXA_ENABLED = "enabled"
+ALEXA_ENTITY = "entity_id"
+ALEXA_COMMAND = "command"
 # Keys inside the record dict:
 RECORD_ENABLED = "enabled"
 RECORD_DURATION = "duration"  # seconds of video to keep after the trigger

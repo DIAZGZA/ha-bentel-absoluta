@@ -532,3 +532,62 @@ async def test_new_zones_and_partitions_appear_without_reloading(hass, panel):
     await hass.async_block_till_done()
     assert len(hass.states.async_all()) == total
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_alexa_calls_once_per_alarm(hass, panel):
+    from pytest_homeassistant_custom_component.common import async_mock_service
+
+    entry = await add(hass)
+    registry = er.async_get(hass)
+    button = lambda: registry.async_get_entity_id("button", DOMAIN, f"{SERIAL}:test_alexa")
+    assert button() is None
+    said = async_mock_service(hass, "media_player", "play_media")
+
+    async def options(values):
+        flow = await hass.config_entries.options.async_init(entry.entry_id)
+        await hass.config_entries.options.async_configure(flow["flow_id"], {"next_step_id": "alexa"})
+        result = await hass.config_entries.options.async_configure(flow["flow_id"], values)
+        await hass.async_block_till_done()
+        return result
+
+    echo = registry.async_get_or_create("media_player", "alexa_media", "1", suggested_object_id="echo").entity_id
+    assert (await options({"enabled": True, "entity_id": echo}))["errors"] == {"base": "alexa_incomplete"}
+    await options({"enabled": True, "entity_id": echo, "command": " llama a Ana "})
+
+    with pytest.raises(HomeAssistantError) as error:  # the Echo is off
+        await call(hass, "button", "press", "test_alexa")
+    assert error.value.translation_key == "alexa_unavailable" and not said
+    hass.states.async_set(echo, "idle")
+    await call(hass, "button", "press", "test_alexa")
+    assert said.pop().data == {
+        "entity_id": echo, "media_content_type": "custom", "media_content_id": "llama a Ana"}
+
+    coordinator = entry.runtime_data.coordinator
+
+    async def zones(first, second):
+        data = copy.deepcopy(coordinator.data)
+        data["status"]["zones"][0]["zoneStatus"] = [first, second]
+        coordinator.async_set_updated_data(data)
+        await hass.async_block_till_done()
+
+    await zones(5, 0)  # only open
+    assert not said
+    await zones(1, 0)
+    await zones(1, 1)  # a second detector of the same alarm
+    await zones(0, 1)
+    assert len(said) == 1
+    await zones(0, 0)
+    entry.runtime_data.alexa._last -= 200
+    await zones(1, 0)
+    assert len(said) == 2
+
+    # The official integration takes the phrase another way.
+    typed = async_mock_service(hass, "alexa_devices", "send_text_command")
+    with patch("custom_components.bentel_absoluta.alexa.er.async_get") as fake:
+        fake.return_value.async_get.return_value.platform = "alexa_devices"
+        fake.return_value.async_get.return_value.device_id = "abc"
+        await entry.runtime_data.alexa.async_call()
+    assert typed[0].data == {"device_id": "abc", "text_command": "llama a Ana"}
+
+    await options({"enabled": False})  # emptied: the button goes away
+    assert button() is None

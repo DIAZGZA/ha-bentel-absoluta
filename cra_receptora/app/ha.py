@@ -26,6 +26,7 @@ _ACCESS_AGAIN = 1800  # seconds: Home Assistant itself enters the panel every fe
 _CAMERA_GONE = 300  # seconds before saying that a camera is down
 _MAX_PHOTO = 4 * 1024 * 1024
 _PHOTO_KINDS = {"image/jpeg": "jpg", "image/jpg": "jpg", "image/png": "png", "image/webp": "webp"}
+_CALM = 600  # seconds without alarm signals before Alexa may call again for the same incident
 NOTIFY_NAME = re.compile(r"^[a-z0-9_]{1,100}$")
 
 
@@ -48,10 +49,12 @@ class HomeAssistant:
         self.connected = False
         self.panels: dict[str, dict[str, str]] = {}
         self.cameras: dict[str, dict[str, str]] = {}
+        self.speakers: dict[str, dict[str, str]] = {}
         self._camera_gone: dict[str, float] = {}
         self._last: dict[str, str] = {}
         self._bentel_alarm: dict[int, float] = {}
         self._bentel_access: dict[tuple[int, str], float] = {}
+        self._alarm_seen: dict[int, float] = {}
         self._tasks: set[asyncio.Task] = set()
         core.listeners.append(self._on_core)
 
@@ -121,11 +124,13 @@ class HomeAssistant:
                         await self._changed(state)
 
     async def _first_states(self, states: list[dict[str, Any]]) -> None:
-        self.panels, self.cameras = {}, {}
+        self.panels, self.cameras, self.speakers = {}, {}, {}
         for state in states:
             entity = state["entity_id"]
             if entity.startswith("camera."):
                 self._camera(state)
+            if entity.startswith("media_player."):
+                self.speakers[entity] = {"nombre": state["attributes"].get("friendly_name") or entity}
             if entity.startswith("alarm_control_panel."):
                 name = state["attributes"].get("friendly_name") or entity
                 self.panels[entity] = {"nombre": name, "estado": state["state"]}
@@ -282,6 +287,16 @@ class HomeAssistant:
     async def _on_core(self, kind: str, data: dict[str, Any]) -> None:
         if not self._session or kind not in ("evento", "incidencia"):
             return
+        # Only a signal carries zones; attending or closing an incident does not.
+        calls = False
+        if kind == "incidencia" and "zonas" in data and data["tipo"] == "alarma" and not data["prueba"]:
+            last = self._alarm_seen.get(data["id"])
+            self._alarm_seen[data["id"]] = data["ultimo"]
+            calls = data["avisos"] == 1 or (last is not None and data["ultimo"] - last > _CALM)
+        if calls:
+            call = asyncio.create_task(self._call_through_alexa(data["id"], data["abonado_id"]))
+            self._tasks.add(call)
+            call.add_done_callback(self._tasks.discard)
         # In its own task, so a slow Home Assistant never delays a panel's reply.
         task = asyncio.create_task(self._pass_on(kind, dict(data)))
         self._tasks.add(task)
@@ -297,6 +312,32 @@ class HomeAssistant:
             cameras = in_order(account["camaras"], zones) if account else []
             for phone in self._core.settings["moviles"]:
                 await self.notify(phone, data, cameras[0] if cameras else None)
+
+    async def _call_through_alexa(self, incident_id: int, account_id: int) -> None:
+        account = await self._core.store.run(self._core.store.account, account_id)
+        if not account or not account["alexa"]:
+            return
+        sent = await self.ask_alexa(account["alexa"], account["alexa_frase"])
+        note = f"Se pide a Alexa: «{account['alexa_frase']}»" if sent else "No se ha podido pedir la llamada a Alexa"
+        await self._core.store.run(self._core.store.log, incident_id, "Automático", "nota", note)
+        await self._core.tell("bitacora", {"incidencia_id": incident_id})
+
+    async def ask_alexa(self, entity: str, phrase: str) -> bool:
+        """Alexa Media Player passes the phrase on as if somebody had said it.
+
+        True only means that Home Assistant took it: nobody tells us if the call was made.
+        """
+        if not self._session:
+            return False
+        try:
+            # Home Assistant accepts orders for a speaker that is off, and drops them.
+            async with self._session.get(f"{self._base}/api/states/{entity}") as reply:
+                if reply.status != 200 or (await reply.json())["state"] == "unavailable":
+                    return False
+        except (aiohttp.ClientError, TimeoutError, OSError):
+            return False
+        return await self._post("services/media_player/play_media", {
+            "entity_id": entity, "media_content_type": "custom", "media_content_id": phrase})
 
     async def notify(self, phone: str, incident: dict[str, Any], camera: str | None = None) -> bool:
         if not NOTIFY_NAME.match(phone):

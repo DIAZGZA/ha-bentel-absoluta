@@ -97,6 +97,30 @@ El botón **Hablar con la casa** llama al número que pongas en la ficha:
 - **SIP, con otra aplicación:** abre la aplicación SIP del móvil.
 - **Llamada de teléfono:** para centrales con línea fija o GSM.
 
+### Que llame Alexa al saltar la alarma
+
+Un Echo de la casa llama a un contacto para que escuche y hable. Necesita la integración [Alexa Media Player](https://github.com/alandtse/alexa_media_player) en el mismo Home Assistant que la CRA.
+
+1. Edita el abonado y abre **Cámaras y voz**.
+2. En **Llamar por Alexa al saltar la alarma**, elige un Echo **de esa casa** y escribe la frase.
+3. Guarda y pulsa **Probar Alexa** en su ficha.
+
+**La frase** es lo que dirías en voz alta, sin «Alexa»:
+
+| Quieres | Prueba con |
+|---|---|
+| Llamada de voz (probada con Alexa Media Player) | `llama a Ana` |
+| Videollamada, con un Echo con pantalla | `haz una videollamada a Ana` |
+| Que el contacto entre sin que nadie descuelgue | `haz drop in en Ana`, si os habéis dado permiso en la app Alexa |
+
+**Antes:** el contacto tiene que estar en **Comunicar** de tu app Alexa y tener activadas las llamadas. Le sonará en su app Alexa. Di primero la frase en voz alta al Echo: si así no llama, tampoco lo hará desde aquí.
+
+- Depende de internet y de Amazon, y **no hay forma de saber si la llamada se ha hecho**. Úsalo como un extra, no en lugar de los avisos del móvil.
+- El Echo suena al llamar: quien esté en la casa lo oirá.
+- Amazon puede dejar de permitirlo en cualquier momento.
+- No llama en los simulacros ni en las averías. Queda apuntado en la bitácora.
+- Si también lo tienes en la integración Bentel Absoluta, configúralo **solo en una de las dos**. Si no, llamarían las dos.
+
 ## ☎️ Línea telefónica (Contact ID)
 
 La central cree que llama por teléfono a una receptora. Un adaptador SIP convierte su línea en una llamada a Asterisk, y Asterisk se la pasa a esta aplicación. La central solo recibe el tono de conformidad cuando la señal ya está guardada.
