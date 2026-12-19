@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <b>🇪🇸 Español</b> · <a href="README.en.md">🇬🇧 English</a>
+  <b>🇪🇸 Español</b> · <a href="README.en.md">🇬🇧 English</a> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.it.md">🇮🇹 Italiano</a> · <a href="README.de.md">🇩🇪 Deutsch</a> · <a href="README.pt.md">🇵🇹 Português</a>
 </p>
 
 <p align="center">

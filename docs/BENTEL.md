@@ -16,11 +16,11 @@
 </p>
 
 <p align="center">
-  <b>🇪🇸 Español</b> · <a href="BENTEL.en.md">🇬🇧 English</a>
+  <b>🇪🇸 Español</b> · <a href="BENTEL.en.md">🇬🇧 English</a> · <a href="BENTEL.fr.md">🇫🇷 Français</a> · <a href="BENTEL.it.md">🇮🇹 Italiano</a> · <a href="BENTEL.de.md">🇩🇪 Deutsch</a> · <a href="BENTEL.pt.md">🇵🇹 Português</a>
 </p>
 
 <p align="center">
-  <a href="#-instalación-rápida">Instalación</a> · <a href="#-el-panel">El panel</a> · <a href="#-el-plano-de-tu-casa">El plano</a> · <a href="#-automatizaciones">Automatizaciones</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos">Créditos</a>
+  <a href="#-instalación-rápida">Instalación</a> · <a href="#️-el-panel">El panel</a> · <a href="#️-el-plano-de-tu-casa">El plano</a> · <a href="#-automatizaciones">Automatizaciones</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos">Créditos</a>
 </p>
 
 ---

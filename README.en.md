@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">🇪🇸 Español</a> · <b>🇬🇧 English</b>
+  <a href="README.md">🇪🇸 Español</a> · <b>🇬🇧 English</b> · <a href="README.fr.md">🇫🇷 Français</a> · <a href="README.it.md">🇮🇹 Italiano</a> · <a href="README.de.md">🇩🇪 Deutsch</a> · <a href="README.pt.md">🇵🇹 Português</a>
 </p>
 
 > [!IMPORTANT]
@@ -25,7 +25,7 @@
 | **What it is** | Integration, installed with HACS | App (formerly "add-on") |
 | **You need** | HACS and Home Assistant 2026.10 or later | Home Assistant OS |
 | **Folder** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) |
-| **Manual** | [Open](docs/BENTEL.en.md) | [Open](cra_receptora/DOCS.md) (Spanish) |
+| **Manual** | [Open](docs/BENTEL.en.md) | [Open](cra_receptora/DOCS.en.md) |
 | **Install** | [![Open in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Install CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
 
 They are independent: you can install just one.

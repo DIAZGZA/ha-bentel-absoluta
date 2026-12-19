@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="BENTEL.md">🇪🇸 Español</a> · <b>🇬🇧 English</b>
+  <a href="BENTEL.md">🇪🇸 Español</a> · <b>🇬🇧 English</b> · <a href="BENTEL.fr.md">🇫🇷 Français</a> · <a href="BENTEL.it.md">🇮🇹 Italiano</a> · <a href="BENTEL.de.md">🇩🇪 Deutsch</a> · <a href="BENTEL.pt.md">🇵🇹 Português</a>
 </p>
 
 > [!IMPORTANT]
@@ -49,6 +49,10 @@ type: custom:bentel-absoluta-card
 ```
 
 To set up the plan, press **Add your floor plan → Add images**, choose one image per floor, then tap each sensor and its place. The plan stays in your Home Assistant and only signed-in users can see it.
+
+## 🎥 Recording when the alarm goes off
+
+In **Settings → Devices & services → Bentel Absoluta → ⚙️** you can assign a camera to each zone. When that zone goes off, Home Assistant records it and can send the video to a network folder (SMB), SFTP, FTP or email. You choose the length and the local folder, `/media/bentel-absoluta` by default, which must be allowed in Home Assistant. Passwords stay in your Home Assistant.
 
 ## 📞 Calling through Alexa
 
