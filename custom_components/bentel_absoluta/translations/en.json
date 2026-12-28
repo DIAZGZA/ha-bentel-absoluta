@@ -57,15 +57,43 @@
         }
       },
       "reconfigure": {
-        "title": "How to reach the panel",
-        "description": "With the panel's IP address, Home Assistant talks to it directly through your home network, without the internet. Leave it empty to use Bentel's cloud.",
+        "title": "Change how to reach the panel",
+        "description": "Pick the connection. Everything is kept: entities, floor plan and options.",
+        "menu_options": {
+          "reconfigure_cloud": "Cloud (serial + PIN)",
+          "reconfigure_local": "Home network (panel IP)",
+          "reconfigure_bridge": "Through the BOSS ABS Install add-on"
+        }
+      },
+      "reconfigure_cloud": {
+        "title": "Switch to the cloud",
+        "description": "Re-enter the panel PIN. The serial is kept.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure_local": {
+        "title": "Switch to the home network",
+        "description": "Talks to the panel's ABS-IP module directly. It takes the panel's single session, so the mobile app and BOSS can't be connected at the same time.",
         "data": {
           "host": "IP address of the panel (ABS-IP module)",
-          "port": "Port"
+          "port": "Port",
+          "pin": "PIN"
         },
         "data_description": {
           "host": "Reserve it in the router so that it does not change. Never open this port to the internet: the connection is not encrypted.",
           "port": "3064 unless the installer changed it."
+        }
+      },
+      "reconfigure_bridge": {
+        "title": "Switch to the BOSS ABS Install add-on",
+        "description": "Read the panel through the add-on, so the add-on, this integration and the CRA receptora run at the same time. No PIN needed; the add-on is found by itself.",
+        "data": {
+          "bridge_token": "Bridge token (the add-on's)",
+          "bridge_url": "Add-on address (optional)"
+        },
+        "data_description": {
+          "bridge_url": "Leave empty to find the add-on automatically."
         }
       }
     },

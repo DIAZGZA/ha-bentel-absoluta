@@ -57,15 +57,43 @@
         }
       },
       "reconfigure": {
-        "title": "Cómo conectar con la central",
-        "description": "Con la dirección IP de la central, Home Assistant habla con ella directamente por la red de casa, sin internet. Déjala vacía para usar la nube de Bentel.",
+        "title": "Cambiar cómo conectar con la central",
+        "description": "Elige la conexión. Se conserva todo: entidades, plano y opciones.",
+        "menu_options": {
+          "reconfigure_cloud": "Nube (serie + PIN)",
+          "reconfigure_local": "Red de casa (IP de la central)",
+          "reconfigure_bridge": "A través del add-on BOSS ABS Install"
+        }
+      },
+      "reconfigure_cloud": {
+        "title": "Pasar a la nube",
+        "description": "Vuelve a escribir el PIN de la central. El número de serie se conserva.",
+        "data": {
+          "pin": "PIN"
+        }
+      },
+      "reconfigure_local": {
+        "title": "Pasar a la red de casa",
+        "description": "Habla directamente con el módulo ABS-IP de la central. Ocupa la única sesión de la central, así que la app del móvil y el BOSS no pueden estar conectados a la vez.",
         "data": {
           "host": "Dirección IP de la central (módulo ABS-IP)",
-          "port": "Puerto"
+          "port": "Puerto",
+          "pin": "PIN"
         },
         "data_description": {
           "host": "Resérvala en el router para que no cambie. No abras nunca este puerto a internet: la conexión no va cifrada.",
           "port": "3064, salvo que el instalador lo cambiara."
+        }
+      },
+      "reconfigure_bridge": {
+        "title": "Pasar al add-on BOSS ABS Install",
+        "description": "Lee la central a través del add-on, así el add-on, esta integración y la CRA receptora funcionan a la vez. No hace falta PIN; el add-on se localiza solo.",
+        "data": {
+          "bridge_token": "Token del bridge (el del add-on)",
+          "bridge_url": "Dirección del add-on (opcional)"
+        },
+        "data_description": {
+          "bridge_url": "Déjala vacía para localizar el add-on automáticamente."
         }
       }
     },

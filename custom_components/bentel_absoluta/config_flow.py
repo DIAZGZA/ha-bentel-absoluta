@@ -347,19 +347,61 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Switch between the home network and the cloud, keeping every entity."""
+        """Switch between the cloud, the home network and the add-on bridge,
+        keeping every entity, the floor plan and the options."""
+        return self.async_show_menu(
+            step_id="reconfigure", menu_options=["reconfigure_cloud", "reconfigure_local", "reconfigure_bridge"]
+        )
+
+    async def async_step_reconfigure_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
         errors: dict[str, str] = {}
         entry = self._get_reconfigure_entry()
         if user_input is not None:
-            host = user_input.get(CONF_HOST, "").strip()
+            client_id = entry.data.get(CONF_CLIENT_ID) or generate_client_id()
+            try:
+                await _bootstrap(self.hass, entry.data[CONF_SERIAL], user_input[CONF_PIN], client_id)
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected exception during Bentel Absoluta reconfiguration")
+                errors["base"] = "unknown"
+            else:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data={
+                        CONF_NAME: entry.data[CONF_NAME],
+                        CONF_SERIAL: entry.data[CONF_SERIAL],
+                        CONF_PIN: user_input[CONF_PIN],
+                        CONF_CLIENT_ID: client_id,
+                    },
+                )
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_PIN, description={"suggested_value": entry.data.get(CONF_PIN) or None}
+                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+            }
+        )
+        return self.async_show_form(step_id="reconfigure_cloud", data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            host = user_input[CONF_HOST].strip()
             port = int(user_input[CONF_PORT])
             # The panel takes one connection, and this entry may be using it.
             running = entry.state is ConfigEntryState.LOADED
             if running:
                 await self.hass.config_entries.async_unload(entry.entry_id)
             try:
-                if host:
-                    await _check_local(host, port, entry.data[CONF_PIN])
+                await _check_local(host, port, user_input[CONF_PIN])
             except CannotConnect:
                 errors["base"] = "cannot_connect_local"
             except InvalidAuth:
@@ -369,25 +411,72 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "unknown"
             else:
                 return self.async_update_reload_and_abort(
-                    entry, data_updates={CONF_HOST: host, CONF_PORT: port}
+                    entry,
+                    data={
+                        CONF_NAME: entry.data[CONF_NAME],
+                        CONF_SERIAL: entry.data[CONF_SERIAL],
+                        CONF_PIN: user_input[CONF_PIN],
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                    },
                 )
             if running:
                 await self.hass.config_entries.async_setup(entry.entry_id)
-
-        shown = user_input or entry.data
         schema = vol.Schema(
             {
-                vol.Optional(
-                    CONF_HOST, description={"suggested_value": shown.get(CONF_HOST)}
-                ): TextSelector(),
+                vol.Required(CONF_HOST, default=entry.data.get(CONF_HOST, "")): TextSelector(),
                 vol.Required(
-                    CONF_PORT, default=shown.get(CONF_PORT, DEFAULT_LOCAL_PORT)
-                ): NumberSelector(
-                    NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
-                ),
+                    CONF_PORT, default=entry.data.get(CONF_PORT, DEFAULT_LOCAL_PORT)
+                ): NumberSelector(NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)),
+                vol.Required(
+                    CONF_PIN, description={"suggested_value": entry.data.get(CONF_PIN) or None}
+                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
             }
         )
-        return self.async_show_form(step_id="reconfigure", data_schema=schema, errors=errors)
+        return self.async_show_form(step_id="reconfigure_local", data_schema=schema, errors=errors)
+
+    async def async_step_reconfigure_bridge(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            url = user_input.get(CONF_BRIDGE_URL, "").strip()
+            session = async_get_clientsession(self.hass)
+            try:
+                await async_check_bridge(session, url, user_input[CONF_BRIDGE_TOKEN])
+            except BridgeAuthError:
+                errors["base"] = "invalid_auth"
+            except BridgeError:
+                errors["base"] = "cannot_connect"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected exception during Bentel Absoluta reconfiguration")
+                errors["base"] = "unknown"
+            else:
+                data = {
+                    CONF_NAME: entry.data[CONF_NAME],
+                    CONF_SERIAL: entry.data[CONF_SERIAL],
+                    CONF_PIN: "",
+                    CONF_BRIDGE_TOKEN: user_input[CONF_BRIDGE_TOKEN],
+                }
+                if url:
+                    data[CONF_BRIDGE_URL] = url
+                # Release the panel's session if this entry is holding it.
+                if entry.state is ConfigEntryState.LOADED:
+                    await self.hass.config_entries.async_unload(entry.entry_id)
+                return self.async_update_reload_and_abort(entry, data=data)
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_BRIDGE_TOKEN,
+                    description={"suggested_value": entry.data.get(CONF_BRIDGE_TOKEN) or None},
+                ): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                vol.Optional(
+                    CONF_BRIDGE_URL, description={"suggested_value": entry.data.get(CONF_BRIDGE_URL) or None}
+                ): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="reconfigure_bridge", data_schema=schema, errors=errors)
 
     @staticmethod
     def async_get_options_flow(config_entry: ConfigEntry) -> BentelAbsolutaOptionsFlow:

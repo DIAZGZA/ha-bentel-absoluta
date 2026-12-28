@@ -87,10 +87,14 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
     except (ClientError, TimeoutError, ValueError) as err:
         _LOGGER.debug("Could not list add-ons to tidy the sidebar: %s", err)
         return
-    for addon in addons:
+    # The /addons list does not carry the `ingress` flag (only /info does), so
+    # match by slug alone and just attempt to hide the panel - harmless for a
+    # non-ingress add-on. Mark done only once at least one was hidden (or none
+    # match), so a first boot before the add-ons exist keeps retrying later.
+    targets = [a for a in addons if str(a.get("slug", "")).endswith(_TIDY_SUFFIXES)]
+    hidden = 0
+    for addon in targets:
         slug = str(addon.get("slug", ""))
-        if not slug.endswith(_TIDY_SUFFIXES) or not addon.get("ingress"):
-            continue
         try:
             async with session.post(
                 f"{_SUPERVISOR}/addons/{slug}/options",
@@ -99,7 +103,11 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
                 timeout=timeout,
             ) as resp:
                 if resp.status == 200:
+                    hidden += 1
                     _LOGGER.info("Hid the sidebar entry of %s (now under the Bentel panel)", slug)
+                else:
+                    _LOGGER.debug("Hiding %s returned HTTP %s", slug, resp.status)
         except (ClientError, TimeoutError) as err:
             _LOGGER.debug("Could not hide the sidebar entry of %s: %s", slug, err)
-    await store.async_save({"done": True})
+    if hidden or not targets:
+        await store.async_save({"done": True})

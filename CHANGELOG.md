@@ -1,5 +1,10 @@
 # Historial de cambios
 
+## 0.10.1 · 29/12/2026
+
+- **Cambiar de modo de conexión sin reinstalar:** la **reconfiguración** ahora deja elegir entre **nube, red de casa y bridge**, conservando entidades, plano y opciones. Así puedes pasar una central ya configurada al **modo bridge** sin perder nada.
+- **Corregido** el recogido automático de los iconos de CRA/ABS bajo el panel «Bentel»: no llegaba a ocultarlos (la lista de add-ons del Supervisor no trae el campo `ingress`). Ahora funciona y solo se da por hecho cuando realmente oculta alguno.
+
 ## 0.10.0 · 29/12/2026
 
 - **Nuevo: eliges la conexión al instalar.** Tres formas, cambiables luego sin perder nada:
