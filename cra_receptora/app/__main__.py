@@ -11,6 +11,7 @@ from pathlib import Path
 
 from aiohttp import web
 
+from .absoluta import Absoluta
 from .cameras import Cameras
 from .core import Core, TcpReceiver, UdpReceiver
 from .ha import HomeAssistant
@@ -36,11 +37,15 @@ async def main() -> None:
 
     store = Store(str(data / "cra.db"))
     core = Core(store)
+    absoluta = Absoluta(options)
+    core.absoluta = absoluta
+    if absoluta.ready:
+        log.info("Bridge con BOSS ABS Install activado (sesion ITv2 compartida)")
     await core.start()
     home = HomeAssistant(core)
     cameras = Cameras(core, home, data / "fotos")
     phone = Phone(core)
-    runner = web.AppRunner(Web(core, home, cameras, phone).app(), access_log=None)
+    runner = web.AppRunner(Web(core, home, cameras, phone, absoluta).app(), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, "0.0.0.0", WEB_PORT).start()
 

@@ -115,9 +115,10 @@ def _rows(value: Any, fields: dict[str, type], limit: int) -> list[dict[str, Any
 
 
 class Web:
-    def __init__(self, core: Core, ha: HomeAssistant, cameras: Cameras, phone: Phone) -> None:
+    def __init__(self, core: Core, ha: HomeAssistant, cameras: Cameras, phone: Phone, absoluta: Any = None) -> None:
         self._cameras, self._phone = cameras, phone
         self._core, self._ha, self._store = core, ha, core.store
+        self._abs = absoluta
         self._clients: set[web.WebSocketResponse] = set()
         core.listeners.append(self._broadcast)
 
@@ -148,6 +149,10 @@ class Web:
         app.router.add_post("/api/probar_movil", self._try_phone)
         app.router.add_post("/api/exportar", self._export)
         app.router.add_post("/api/importar", self._import)
+        app.router.add_get("/api/absoluta", self._abs_state)
+        app.router.add_post("/api/absoluta/armar", self._abs_arm)
+        app.router.add_post("/api/absoluta/desarmar", self._abs_disarm)
+        app.router.add_post("/api/absoluta/borrar", self._abs_clear)
         return app
 
     async def _run(self, func: Any, *args: Any) -> Any:
@@ -193,7 +198,43 @@ class Web:
             "ha": {"conectado": self._ha.connected, "alarmas": self._ha.panels, "camaras": self._ha.cameras,
                    "altavoces": self._ha.speakers},
             "telefono": self._phone.last,
+            "absoluta": bool(self._abs and self._abs.ready),
         })
+
+    # ── Absoluta: control del panel a traves del bridge del add-on BOSS ──
+    async def _abs_state(self, request: web.Request) -> web.Response:
+        if not (self._abs and self._abs.ready):
+            return web.json_response({"error": "El puente con BOSS ABS Install no esta configurado"}, status=400)
+        data = await self._abs.state()
+        if data is None:
+            return web.json_response({"error": "Sin respuesta del add-on BOSS ABS Install"}, status=502)
+        if "error" in data:
+            return web.json_response(data, status=400)
+        data["_slug"] = self._abs.slug
+        return web.json_response(data)
+
+    async def _abs_arm(self, request: web.Request) -> web.Response:
+        body = await self._json(request)
+        res = await self._abs.arm(int(body.get("particion", 0)), str(body.get("modo", "away"))) if self._abs else None
+        return self._abs_reply(res)
+
+    async def _abs_disarm(self, request: web.Request) -> web.Response:
+        body = await self._json(request)
+        res = await self._abs.disarm(int(body.get("particion", 0))) if self._abs else None
+        return self._abs_reply(res)
+
+    async def _abs_clear(self, request: web.Request) -> web.Response:
+        body = await self._json(request)
+        res = await self._abs.clear(str(body.get("accion", "all"))) if self._abs else None
+        return self._abs_reply(res)
+
+    @staticmethod
+    def _abs_reply(res: Any) -> web.Response:
+        if res is None:
+            return web.json_response({"error": "El add-on BOSS ABS Install no respondio"}, status=502)
+        if isinstance(res, dict) and "error" in res:
+            return web.json_response(res, status=400)
+        return web.json_response(res)
 
     @staticmethod
     def _filters(request: web.Request) -> dict[str, Any]:

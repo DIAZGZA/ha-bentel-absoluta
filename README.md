@@ -12,6 +12,7 @@
 <p align="center">
   <a href="CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcustom_components%2Fbentel_absoluta%2Fmanifest.json&query=%24.version&label=Bentel%20Absoluta&logo=homeassistant&logoColor=white&color=0b7fdc" alt="versión de Bentel Absoluta"></a>
   <a href="cra_receptora/CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fcra_receptora%2Fconfig.yaml&query=%24.version&label=CRA%20Receptora&logo=homeassistant&logoColor=white&color=ff8c0f" alt="versión de CRA Receptora"></a>
+  <a href="boss_abs_install/CHANGELOG.md"><img src="https://img.shields.io/badge/dynamic/yaml?url=https%3A%2F%2Fraw.githubusercontent.com%2FDIAZGZA%2Fha-bentel-absoluta%2Fmain%2Fboss_abs_install%2Fconfig.yaml&query=%24.version&label=BOSS%20ABS%20Install&logo=homeassistant&logoColor=white&color=152ea9" alt="versión de BOSS ABS Install"></a>
   <a href="https://hacs.xyz"><img src="https://img.shields.io/badge/HACS-Custom-41BDF5.svg?logo=homeassistantcommunitystore&logoColor=white" alt="HACS"></a>
 </p>
 
@@ -20,7 +21,7 @@
 </p>
 
 <p align="center">
-  <a href="#-cuál-necesito">Cuál necesito</a> · <a href="#️-bentel-absoluta">Bentel Absoluta</a> · <a href="#-cra-receptora">CRA Receptora</a> · <a href="#-usarlos-juntos">Juntos</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos-y-licencias">Créditos</a>
+  <a href="#-cuál-necesito">Cuál necesito</a> · <a href="#️-bentel-absoluta">Bentel Absoluta</a> · <a href="#-cra-receptora">CRA Receptora</a> · <a href="#-boss-abs-install">BOSS ABS Install</a> · <a href="#-usarlos-juntos">Juntos</a> · <a href="#-qué-debes-saber">Qué debes saber</a> · <a href="#-créditos-y-licencias">Créditos</a>
 </p>
 
 ---
@@ -30,15 +31,15 @@
 
 ## 🧭 Cuál necesito
 
-| | 🛡️ Bentel Absoluta | 🚨 CRA Receptora |
-|---|---|---|
-| **Para qué sirve** | Armar, desarmar y ver tu alarma Bentel | Recibir y gestionar los avisos de una o varias alarmas |
-| **Con qué alarmas** | Solo Bentel Absoluta | Las que ya estén en Home Assistant y las que envíen SIA DC-09 o Contact ID |
-| **Qué es** | Integración, se instala con HACS | Aplicación (antes «complemento») |
-| **Qué necesitas** | HACS y Home Assistant 2026.10 o posterior | Home Assistant OS |
-| **Carpeta** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) |
-| **Manual** | [Abrir](docs/BENTEL.md) · [Plano y cámaras](docs/PLANO-Y-CAMARAS.md) | [Abrir](cra_receptora/DOCS.md) |
-| **Instalar** | [![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Instalar CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
+| | 🛡️ Bentel Absoluta | 🚨 CRA Receptora | 🔧 BOSS ABS Install |
+|---|---|---|---|
+| **Para qué sirve** | Armar, desarmar y ver tu alarma Bentel | Recibir y gestionar los avisos de una o varias alarmas | Ver la configuración de instalador y controlar/limpiar avisos de una Absoluta por IP |
+| **Con qué alarmas** | Solo Bentel Absoluta | Las que ya estén en Home Assistant y las que envíen SIA DC-09 o Contact ID | Solo Bentel Absoluta (módulo ABS-IP, ITv2) |
+| **Qué es** | Integración, se instala con HACS | Aplicación (antes «complemento») | Aplicación (add-on de HA OS) |
+| **Qué necesitas** | HACS y Home Assistant 2026.10 o posterior | Home Assistant OS | Home Assistant OS |
+| **Carpeta** | [`custom_components/bentel_absoluta`](custom_components/bentel_absoluta) | [`cra_receptora`](cra_receptora) | [`boss_abs_install`](boss_abs_install) |
+| **Manual** | [Abrir](docs/BENTEL.md) · [Plano y cámaras](docs/PLANO-Y-CAMARAS.md) | [Abrir](cra_receptora/DOCS.md) | [Abrir](boss_abs_install/DOCS.md) |
+| **Instalar** | [![Abrir en HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=DIAZGZA&repository=ha-bentel-absoluta&category=integration) | [![Instalar CRA Receptora](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_cra_receptora&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) | [![Instalar BOSS ABS Install](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_boss_abs_install&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta) |
 
 Son independientes: puedes instalar solo uno.
 
@@ -147,9 +148,24 @@ La que tienes sigue funcionando, pero las versiones nuevas saldrán aquí. Home 
 
 📖 Cómo programar la central, las cámaras y la voz está en el **[manual de CRA Receptora](cra_receptora/DOCS.md)**.
 
+## 🔧 BOSS ABS Install
+
+Add-on de Home Assistant OS para una central **Bentel Absoluta por IP** (módulo **ABS-IP**, protocolo **ITv2**, sin cifrado). Desde su panel web puedes:
+
+- Ver **zonas y particiones** y **armar / desarmar** (incluido **forzar**).
+- Ver los **avisos del panel** (fallos, tampers…) y **borrarlos** (lo que suele desbloquear el armado).
+- Ver la **configuración de instalador** como una instantánea legible exportada de BOSS (con los datos sensibles ocultos).
+- Un **visor de registros** para depurar.
+
+Es el **dueño de la única sesión ITv2** de la central y puede **compartirla** con otros add-ons (ver abajo).
+
+[![Instalar BOSS ABS Install en mi Home Assistant](https://my.home-assistant.io/badges/supervisor_app.svg)](https://my.home-assistant.io/redirect/supervisor_app/?app=0f39764b_boss_abs_install&repository_url=https%3A%2F%2Fgithub.com%2FDIAZGZA%2Fha-bentel-absoluta)
+
+📖 Detalles en el **[manual de BOSS ABS Install](boss_abs_install/DOCS.md)**.
+
 ## 🔗 Usarlos juntos
 
-Con una Bentel Absoluta, instala los dos: la integración lee la central y la CRA recibe de ella la alarma, la zona y el usuario.
+Con una Bentel Absoluta, instala los dos: la integración lee la central y la CRA recibe de ella la alarma, la zona y el usuario. Y con **BOSS ABS Install** la CRA puede, además, **controlar la central compartiendo su única sesión ITv2** (bridge): pon el mismo token en los dos y activa `absoluta_bridge` en la CRA.
 
 ```mermaid
 flowchart LR
@@ -159,6 +175,8 @@ flowchart LR
   O["Otras alarmas<br>de Home Assistant"] --> R
   S["Centrales con<br>SIA DC-09 o Contact ID"] --> R
   R --> M["🖥️ Gestión y<br>aviso al móvil"]
+  A["🔧 BOSS ABS Install<br>(sesión ITv2)"] -. bridge .-> R
+  B --> A
 ```
 
 ## 💡 Qué debes saber
@@ -180,5 +198,6 @@ Abre una [incidencia](https://github.com/DIAZGZA/ha-bentel-absoluta/issues) y di
 |---|---|---|
 | Bentel Absoluta | [GPL-3.0](LICENSE) | [CodeEcho-dev](https://github.com/CodeEcho-dev/ha-bentel-absoluta), que descifró la conexión con la central y creó la integración original. Conexión local: protocolo ITv2 de [valerix85](https://github.com/valerix85/bentelalarm_for_ha) (MIT) |
 | CRA Receptora | [MIT](cra_receptora/LICENSE) | Proyecto propio |
+| BOSS ABS Install | [GPL-3.0](boss_abs_install/LICENSE) | Proyecto propio. Conexión local: protocolo ITv2 de [valerix85](https://github.com/valerix85/bentelalarm_for_ha) (MIT) |
 
 Bentel, Absoluta, DSC y Home Assistant son marcas de sus propietarios.

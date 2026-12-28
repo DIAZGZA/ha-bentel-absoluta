@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.0
+
+- **Nuevo: integración con el add-on BOSS ABS Install (sesión ITv2 compartida).** La central Absoluta solo admite una conexión ITv2 a la vez, así que la CRA **no abre otra**: usa el *bridge* del add-on BOSS ABS Install, que es quien mantiene esa única sesión.
+- Pestaña **Absoluta** (aparece solo si activas el bridge): estado de la central, **avisos del panel** con botones para **borrar todos / fallos / tampers**, y por partición **Armar total / parcial / Forzar / Desarmar**; además un enlace para abrir el panel de BOSS.
+- **Auto-borrar avisos** (opcional): al desarmar, pide al panel borrar fallos y tampers para que el siguiente armado no quede bloqueado por avisos antiguos.
+- Opciones nuevas: `absoluta_bridge`, `absoluta_token` (debe coincidir con `bridge_token` del add-on BOSS), `absoluta_url` (opcional; si se deja vacío, localiza el add-on solo) y `absoluta_auto_borrar`.
+
 ## 0.7.0
 
 - **Nuevo: hablar con la casa sin salir de la receptora.** Con SIP Core, la llamada se abre en una ventana con teclado. Antes se abría otro panel.

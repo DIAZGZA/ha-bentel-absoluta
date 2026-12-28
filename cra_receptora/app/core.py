@@ -36,6 +36,7 @@ class Core:
         self._alarm_path: dict[int, tuple[float, str]] = {}
         self._fibro = fibro.Tester()
         self._fibro_last: dict[int, tuple[str, float]] = {}
+        self.absoluta: Any = None  # puente opcional con el add-on BOSS ABS Install
 
     async def start(self) -> None:
         self.settings = await self.store.run(self.store.settings)
@@ -223,6 +224,10 @@ class Core:
             # Home Assistant knows every area; one phone message only knows its own.
             if event.category in (ARMADO, DESARMADO) and (account["origen"] == "ip" or protocol != "Contact ID tel."):
                 await self.store.run(self.store.set_armed, account["id"], event.category)
+            # Al desarmar, si esta activado, pedir al bridge BOSS que borre
+            # fallos/tampers memorizados para que el proximo armado no se bloquee.
+            if event.category == DESARMADO and self.absoluta is not None and getattr(self.absoluta, "auto_borrar", False):
+                asyncio.create_task(self.absoluta.auto_clear())
         if event.restore or event.category not in (ALARMA, AVERIA):
             return
         if event.category == ALARMA and not test:

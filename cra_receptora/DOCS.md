@@ -290,3 +290,22 @@ Si algo falla, abre un aviso en [GitHub](https://github.com/DIAZGZA/ha-bentel-ab
 <a href="https://www.home-assistant.io"><img src="https://raw.githubusercontent.com/DIAZGZA/ha-bentel-absoluta/main/docs/cra/home-assistant-logomark-color-on-light.svg" alt="Home Assistant" width="48"></a>
 
 Hecho para [Home Assistant](https://www.home-assistant.io). Proyecto no oficial: el nombre y el logotipo de Home Assistant son marcas de la Open Home Foundation.
+
+
+## Integración con BOSS ABS Install (central Absoluta)
+
+La central Bentel Absoluta solo admite **una sesión ITv2** a la vez. Para controlarla sin
+chocar, la CRA **no abre su propia conexión**: usa el *bridge* del add-on **BOSS ABS Install**,
+que es quien mantiene esa única sesión y la comparte.
+
+**Cómo activarlo:**
+
+1. En el add-on **BOSS ABS Install**, pon un valor en **`bridge_token`** (una contraseña larga a tu gusto) y reinícialo.
+2. En este add-on (CRA), activa **`absoluta_bridge`** y pon el **mismo** valor en **`absoluta_token`**.
+3. Deja **`absoluta_url`** vacío: la CRA localiza sola el add-on por la API del Supervisor.
+   (Solo si tu instalación lo necesita, ponlo a mano, p. ej. `http://IP_DEL_ADDON:8099`.)
+4. Opcional: **`absoluta_auto_borrar`** = al desarmar, borra fallos y tampers memorizados
+   para que el siguiente armado no quede bloqueado por avisos antiguos.
+
+Hecho esto aparece la pestaña **Absoluta**: estado de la central, avisos del panel con
+botones para **borrarlos**, y por partición **Armar total / parcial / Forzar / Desarmar**.

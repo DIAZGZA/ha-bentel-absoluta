@@ -13,7 +13,7 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-const VISTAS = { monitor: "Monitor", abonados: "Abonados", historico: "Histórico", comunicaciones: "Comunicaciones", ajustes: "Ajustes" };
+const VISTAS = { monitor: "Monitor", abonados: "Abonados", historico: "Histórico", comunicaciones: "Comunicaciones", absoluta: "Absoluta", ajustes: "Ajustes" };
 const CATEGORIAS = { alarma: "Alarma", averia: "Avería", armado: "Armado", desarmado: "Desarmado", anulacion: "Anulación", prueba: "Prueba", info: "Información" };
 const RESULTADOS = { falsa: "Falsa alarma", real: "Alarma real", averia: "Avería resuelta", prueba: "Prueba", recuperada: "Recuperada sola", baja: "Abonado dado de baja" };
 const TIPOS = { alarma: { texto: "Alarma", prioridad: 1 }, conexion: { texto: "Sin comunicación", prioridad: 2 }, averia: { texto: "Avería", prioridad: 3 } };
@@ -535,14 +535,53 @@ function verTraspaso() {
   return bloque("Pasar los datos a otra receptora", h("div", { class: "dos" }, exportar, importar));
 }
 
+/* ── Absoluta: control del panel a traves del bridge del add-on BOSS ABS Install ── */
+async function verAbsoluta() {
+  let s;
+  try { s = await api("absoluta"); }
+  catch (e) { return [bloque("Central Absoluta", vacio("No pude leer el panel: " + e.message))]; }
+  const parts = Object.values(s.partitions || {});
+  const avisos = s.troubles || [];
+  const estadoPart = (p) => p.alarm ? etiqueta("alarma", "ALARMA")
+    : p.armed ? etiqueta("armado", p.away ? "Armado total" : p.stay ? "Armado parcial" : "Armado")
+    : etiqueta(p.ready ? "desarmado" : "averia", p.ready ? "Listo" : "No listo");
+  const armar = (id, modo) => accion(async () => { await api("absoluta/armar", "POST", { particion: id, modo }); avisar("Orden enviada"); await cargar(); });
+  const desarmar = (id) => accion(async () => { await api("absoluta/desarmar", "POST", { particion: id }); avisar("Desarmado"); await cargar(); });
+  const borrar = (acc, txt) => accion(async () => { if (!confirm(txt)) return; await api("absoluta/borrar", "POST", { accion: acc }); avisar("Avisos borrados"); await cargar(); });
+  const enlace = s._slug ? boton("Abrir panel / configuración", () => { try { window.top.location.href = `/hassio/addon/${s._slug}/info`; } catch { location.href = `/hassio/addon/${s._slug}/info`; } }, "suave") : null;
+  return [
+    bloque("Central Absoluta",
+      h("p", { class: s.connected ? "" : "mal" },
+        s.connected ? `Conectada (${s.host}:${s.port})` : "Sin conexión con la central (¿apagada, ocupada por BOSS/app?)"),
+      h("div", { class: "acciones" }, enlace)),
+    bloque("Avisos del panel",
+      avisos.length ? h("div", {}, avisos.map((t) => etiqueta("averia", t.name + (t.status === "memory" ? " (memoria)" : "")))) : vacio("Sin avisos activos"),
+      h("div", { class: "acciones" },
+        boton("Borrar todos los avisos", borrar("all", "¿Borrar TODOS los avisos del panel (fallos, tampers y memoria de alarmas)?")),
+        boton("Borrar fallos", borrar("faults", "¿Borrar los fallos memorizados?"), "suave"),
+        boton("Borrar tampers", borrar("tampers", "¿Borrar los tampers memorizados?"), "suave"))),
+    bloque("Particiones",
+      parts.length ? h("div", { class: "dos" }, parts.map((p) =>
+        h("div", { class: "ficha" },
+          h("div", {}, h("b", {}, p.label), " ", estadoPart(p)),
+          h("div", { class: "acciones" },
+            boton("Armar total", armar(p.id, "away"), "suave"),
+            boton("Armar parcial", armar(p.id, "stay"), "suave"),
+            boton("Forzar total", armar(p.id, "force_away"), "suave"),
+            boton("Desarmar", desarmar(p.id), "suave"))))) : vacio("Sin particiones (¿sin conexión?)")),
+  ];
+}
+
 /* ── drawing and live updates ── */
-const DIBUJO = { monitor: verMonitor, incidencia: verIncidencia, historico: verHistorico, abonados: verAbonados, comunicaciones: verComunicaciones, ajustes: verAjustes };
+const DIBUJO = { monitor: verMonitor, incidencia: verIncidencia, historico: verHistorico, abonados: verAbonados, comunicaciones: verComunicaciones, absoluta: verAbsoluta, ajustes: verAjustes };
 let turno = 0;
 const ir = (v) => { vista = v; return cargar().then(() => scrollTo(0, 0)); };
 async function pintar() {
   const pendientes = estado.incidencias.filter((i) => i.estado === "abierta").length, mio = ++turno;
-  $("pestanas").replaceChildren(...Object.entries(VISTAS).map(([k, t]) => boton(k === "monitor" && pendientes ? `${t} (${pendientes})` : t, () => ir(k), "",
-    { "aria-current": k === vista || (k === "monitor" && vista === "incidencia") ? "page" : null })));
+  $("pestanas").replaceChildren(...Object.entries(VISTAS)
+    .filter(([k]) => k !== "absoluta" || estado.absoluta)
+    .map(([k, t]) => boton(k === "monitor" && pendientes ? `${t} (${pendientes})` : t, () => ir(k), "",
+      { "aria-current": k === vista || (k === "monitor" && vista === "incidencia") ? "page" : null })));
   document.title = (pendientes ? `(${pendientes}) ` : "") + "CRA Receptora";
   const contenido = await DIBUJO[vista]();
   if (mio === turno) $("vista").replaceChildren(...contenido.filter(Boolean));
