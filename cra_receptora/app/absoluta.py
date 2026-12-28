@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 from typing import Any
 
 import aiohttp
@@ -35,8 +36,23 @@ class Absoluta:
         """Hay bridge configurado (activado y con token)."""
         return self.enabled and bool(self.token)
 
+    def _by_hostname(self) -> str | None:
+        """Deriva el hostname DNS del add-on BOSS a partir del propio (misma red
+        de add-ons, mismo repo → mismo prefijo de slug). No necesita la API del
+        Supervisor, asi que evita el 403 de hassio_api sin rol."""
+        me = os.environ.get("HOSTNAME") or socket.gethostname() or ""
+        if "cra-receptora" in me:
+            host = me.replace("cra-receptora", "boss-abs-install")
+            self.slug = host.replace("-", "_")  # para el enlace al panel del BOSS
+            return f"http://{host}:{_PORT}"
+        return None
+
     async def _discover(self, session: aiohttp.ClientSession) -> str | None:
-        """Localiza la IP interna del add-on BOSS via Supervisor (o usa absoluta_url)."""
+        """Elige el destino del bridge: 1) absoluta_url si se indico; 2) el hostname
+        DNS derivado del add-on BOSS; 3) como ultimo recurso, su IP via Supervisor."""
+        if self._base:
+            return self._base
+        self._base = self._by_hostname()
         if self._base:
             return self._base
         if not self._sup:

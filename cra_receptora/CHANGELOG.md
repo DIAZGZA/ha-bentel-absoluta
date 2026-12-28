@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.8.1
+
+- **Bridge robusto sin configurar nada**: la CRA encuentra el add-on BOSS por su **hostname DNS** (derivado del suyo), sin usar la API del Supervisor (que devolvia 403 con `hassio_api` sin rol). Ya no hace falta rellenar `absoluta_url` si ambos estan en el mismo repositorio.
+
 ## 0.8.0
 
 - **Nuevo: integración con el add-on BOSS ABS Install (sesión ITv2 compartida).** La central Absoluta solo admite una conexión ITv2 a la vez, así que la CRA **no abre otra**: usa el *bridge* del add-on BOSS ABS Install, que es quien mantiene esa única sesión.
