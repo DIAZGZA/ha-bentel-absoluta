@@ -1,5 +1,7 @@
 # BOSS ABS Install
 
+<img src="https://raw.githubusercontent.com/DIAZGZA/ha-bentel-absoluta/main/boss_abs_install/logo.png" alt="BOSS ABS Install for Home Assistant" width="480">
+
 Acceso a una central **Bentel Absoluta** por IP (ABS-IP, protocolo **ITv2**,
 puerto **3064**): lectura de **zonas** y **particiones**, **armado/desarmado**, y
 una vista de la **configuracion de instalador** (instantanea exportada de BOSS),
