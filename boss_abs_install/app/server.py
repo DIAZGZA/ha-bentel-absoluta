@@ -204,6 +204,36 @@ async def api_disarm(request):
         return web.json_response({"error": str(e)}, status=400)
 
 
+async def api_bypass(request):
+    """Anula (bypass) o readmite zonas por ITv2 (074A).
+
+    {"zone": N, "bypass": true|false} para una zona, o
+    {"all_open": true, "partition": P} para anular todas las zonas abiertas de la
+    particion (0 = todas). Cada bypass cuesta una reconexion de la sesion."""
+    if not CONF["arming_enabled"]:
+        return web.json_response({"error": "arming disabled"}, status=403)
+    data = await request.json()
+    client = request.app["client"]
+    try:
+        if data.get("all_open"):
+            part = int(data.get("partition", 0))
+            zones = client.open_zones(part)
+            for z in zones:
+                await client.set_zone_bypass(z, True)
+            LOG.info("Anuladas %d zonas abiertas (particion %s): %s", len(zones), part, zones)
+            client.request_refresh()
+            return web.json_response({"ok": True, "zones": zones})
+        zone = int(data["zone"])
+        bypass = bool(data.get("bypass", True))
+        await client.set_zone_bypass(zone, bypass)
+        LOG.info("%s zona %s: OK", "Anular" if bypass else "Readmitir", zone)
+        client.request_refresh()
+        return web.json_response({"ok": True, "zones": [zone]})
+    except (ITv2Error, KeyError, ValueError) as e:
+        LOG.warning("Bypass rechazado: %s", e)
+        return web.json_response({"error": str(e)}, status=400)
+
+
 async def api_refresh(request):
     request.app["client"].request_refresh()
     return web.json_response({"ok": True})
@@ -362,6 +392,7 @@ def main():
     app.router.add_get("/api/state", api_state)
     app.router.add_post("/api/arm", api_arm)
     app.router.add_post("/api/disarm", api_disarm)
+    app.router.add_post("/api/bypass", api_bypass)
     app.router.add_post("/api/refresh", api_refresh)
     app.router.add_get("/api/config", api_config)
     app.router.add_post("/api/config/upload", api_config_upload)

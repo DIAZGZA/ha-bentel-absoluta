@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.9.0
+
+- **Zonas abiertas en la pestaña Absoluta**: nueva sección que lista las zonas **abiertas** (las que impiden armar) y las **anuladas**, con botones para **Anular** una zona, **Anular zonas abiertas** (todas de golpe) y **Readmitir**. Resuelve el armado rechazado `0x0900 → 0x01` sin salir de la CRA (alternativa a «Forzar total»). Usa el nuevo `/api/bypass` del add-on BOSS ABS Install (requiere BOSS ≥ 0.4.0). Como cada bypass reconecta la central, estas llamadas usan un *timeout* amplio.
+
 ## 0.8.1
 
 - **Bridge robusto sin configurar nada**: la CRA encuentra el add-on BOSS por su **hostname DNS** (derivado del suyo), sin usar la API del Supervisor (que devolvia 403 con `hassio_api` sin rol). Ya no hace falta rellenar `absoluta_url` si ambos estan en el mismo repositorio.

@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.0
+- **Anular zonas (bypass) por API**: nuevo endpoint `/api/bypass` para excluir o readmitir zonas (ITv2 `074A`). Acepta `{"zone": N, "bypass": true|false}` para una zona, o `{"all_open": true, "partition": P}` para **anular de golpe todas las zonas abiertas** de una partición. Pensado para desbloquear un **armado rechazado por zonas abiertas** (`0x0900 → 0x01`) desde la CRA. Nota: cada bypass reconecta la sesión ITv2, así que con varias zonas puede tardar.
+
 ## 0.3.0
 - **Bridge de conexion compartida**: el add-on es el unico dueno de la sesion ITv2 y ahora expone su API (`/api/state`, `/api/arm`, `/api/disarm`, `/api/clear`) a otros add-ons (p.ej. **CRA Receptora**) protegida con `bridge_token`. Asi se comparte UNA sola conexion con la central, sin abrir una segunda sesion.
 - Nueva opcion **bridge_token** (vacia = bridge desactivado; las llamadas por ingress del panel siguen funcionando sin token).

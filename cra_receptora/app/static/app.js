@@ -548,6 +548,12 @@ async function verAbsoluta() {
   const armar = (id, modo) => accion(async () => { await api("absoluta/armar", "POST", { particion: id, modo }); avisar("Orden enviada"); await cargar(); });
   const desarmar = (id) => accion(async () => { await api("absoluta/desarmar", "POST", { particion: id }); avisar("Desarmado"); await cargar(); });
   const borrar = (acc, txt) => accion(async () => { if (!confirm(txt)) return; await api("absoluta/borrar", "POST", { accion: acc }); avisar("Avisos borrados"); await cargar(); });
+  const zonasTodas = Object.values(s.zones || {});
+  const abiertas = zonasTodas.filter((z) => z.open && !z.bypassed);
+  const anuladas = zonasTodas.filter((z) => z.bypassed);
+  const anularUna = (z) => accion(async () => { avisar("Anulando (reconecta la central)…"); await api("absoluta/anular", "POST", { zona: z }); avisar("Zona anulada"); await cargar(); });
+  const readmitir = (z) => accion(async () => { avisar("Readmitiendo (reconecta la central)…"); await api("absoluta/anular", "POST", { zona: z, anular: false }); avisar("Zona readmitida"); await cargar(); });
+  const anularAbiertas = accion(async () => { if (!confirm("¿Anular (bypass) todas las zonas abiertas? Quedarán excluidas del armado hasta que las readmitas. Cada zona reconecta la central, puede tardar.")) return; avisar("Anulando zonas abiertas…"); await api("absoluta/anular", "POST", {}); avisar("Zonas abiertas anuladas"); await cargar(); });
   const enlace = s._slug ? boton("Abrir panel / configuración", () => { try { window.top.location.href = `/hassio/addon/${s._slug}/info`; } catch { location.href = `/hassio/addon/${s._slug}/info`; } }, "suave") : null;
   return [
     bloque("Central Absoluta",
@@ -560,6 +566,20 @@ async function verAbsoluta() {
         boton("Borrar todos los avisos", borrar("all", "¿Borrar TODOS los avisos del panel (fallos, tampers y memoria de alarmas)?")),
         boton("Borrar fallos", borrar("faults", "¿Borrar los fallos memorizados?"), "suave"),
         boton("Borrar tampers", borrar("tampers", "¿Borrar los tampers memorizados?"), "suave"))),
+    bloque("Zonas abiertas",
+      abiertas.length
+        ? h("div", {}, abiertas.map((z) => h("div", { class: "ficha" },
+            h("div", {}, h("b", {}, z.label), " ", etiqueta("averia", "abierta")),
+            h("div", { class: "acciones" }, boton("Anular", anularUna(z.id), "suave")))))
+        : vacio("Ninguna zona abierta"),
+      anuladas.length ? h("div", {},
+        h("p", { class: "sub" }, "Anuladas (excluidas del armado):"),
+        anuladas.map((z) => h("div", { class: "ficha" },
+          h("div", {}, h("b", {}, z.label), " ", etiqueta("desarmado", "anulada")),
+          h("div", { class: "acciones" }, boton("Readmitir", readmitir(z.id), "suave"))))) : null,
+      h("div", { class: "acciones" },
+        abiertas.length ? boton("Anular zonas abiertas", anularAbiertas) : null,
+        h("span", { class: "sub" }, "Para armar con zonas abiertas también puedes usar «Forzar total»."))),
     bloque("Particiones",
       parts.length ? h("div", { class: "dos" }, parts.map((p) =>
         h("div", { class: "ficha" },

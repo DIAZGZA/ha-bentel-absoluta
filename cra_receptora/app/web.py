@@ -153,6 +153,7 @@ class Web:
         app.router.add_post("/api/absoluta/armar", self._abs_arm)
         app.router.add_post("/api/absoluta/desarmar", self._abs_disarm)
         app.router.add_post("/api/absoluta/borrar", self._abs_clear)
+        app.router.add_post("/api/absoluta/anular", self._abs_bypass)
         return app
 
     async def _run(self, func: Any, *args: Any) -> Any:
@@ -226,6 +227,18 @@ class Web:
     async def _abs_clear(self, request: web.Request) -> web.Response:
         body = await self._json(request)
         res = await self._abs.clear(str(body.get("accion", "all"))) if self._abs else None
+        return self._abs_reply(res)
+
+    async def _abs_bypass(self, request: web.Request) -> web.Response:
+        """Anula zonas: {"zona": N} una, o sin zona -> todas las abiertas de la particion."""
+        body = await self._json(request)
+        if not self._abs:
+            return self._abs_reply(None)
+        zona = body.get("zona")
+        if zona is None:
+            res = await self._abs.bypass_open(int(body.get("particion", 0)))
+        else:
+            res = await self._abs.bypass(int(zona), bool(body.get("anular", True)))
         return self._abs_reply(res)
 
     @staticmethod

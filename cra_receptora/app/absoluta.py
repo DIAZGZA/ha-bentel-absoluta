@@ -75,7 +75,8 @@ class Absoluta:
             _LOG.warning("No pude localizar el add-on BOSS ABS Install: %s", e)
         return None
 
-    async def _call(self, method: str, path: str, payload: dict | None = None) -> dict | None:
+    async def _call(self, method: str, path: str, payload: dict | None = None,
+                    timeout: float = 12) -> dict | None:
         if not self.ready:
             return None
         try:
@@ -85,7 +86,7 @@ class Absoluta:
                     _LOG.warning("Bridge Absoluta sin destino: define 'absoluta_url' o instala BOSS ABS Install")
                     return None
                 hdr = {"X-Bridge-Token": self.token}
-                to = aiohttp.ClientTimeout(total=12)
+                to = aiohttp.ClientTimeout(total=timeout)
                 async with session.request(method, f"{base}{path}", json=payload, headers=hdr, timeout=to) as r:
                     out = await r.json(content_type=None)
                     if r.status != 200:
@@ -109,6 +110,17 @@ class Absoluta:
 
     async def clear(self, action: str = "all") -> dict | None:
         return await self._call("POST", "/api/clear", {"action": action})
+
+    async def bypass(self, zone: int, anular: bool = True) -> dict | None:
+        """Anula (bypass) o readmite una zona concreta. Cada bypass reconecta la
+        sesion ITv2, por eso el timeout es amplio."""
+        return await self._call("POST", "/api/bypass", {"zone": zone, "bypass": anular}, timeout=90)
+
+    async def bypass_open(self, partition: int = 0) -> dict | None:
+        """Anula todas las zonas abiertas de la particion (0 = todas), para que un
+        armado rechazado por zonas abiertas pueda completarse. Cada zona reconecta,
+        asi que con varias zonas puede tardar."""
+        return await self._call("POST", "/api/bypass", {"all_open": True, "partition": partition}, timeout=180)
 
     async def auto_clear(self) -> None:
         """Al desarmar: borra fallos y tampers memorizados para que el proximo
