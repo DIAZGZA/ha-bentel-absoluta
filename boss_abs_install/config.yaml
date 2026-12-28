@@ -1,11 +1,11 @@
 name: BOSS ABS Install
-version: "0.4.0"
+version: "0.4.1"
 slug: boss_abs_install
 description: >-
   Acceso a una central Bentel Absoluta por IP (ABS-IP, protocolo ITv2): leer
   zonas y particiones, armar/desarmar y VER la configuracion de instalador
   (instantanea exportada de BOSS), desde un panel web (ingress).
-url: https://github.com/DIAZGZA/Ha_addon_BOSS_ABS_INSTALL
+url: https://github.com/DIAZGZA/ha-bentel-absoluta
 arch:
   - aarch64
   - amd64

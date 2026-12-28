@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.4.1
+- Corregido el enlace **`url`** del add-on: apuntaba al repositorio antiguo (`Ha_addon_BOSS_ABS_INSTALL`, ya archivado) y ahora apunta al unificado `ha-bentel-absoluta`. Resto del traslado del add-on.
+
 ## 0.4.0
 - **Anular zonas (bypass) por API**: nuevo endpoint `/api/bypass` para excluir o readmitir zonas (ITv2 `074A`). Acepta `{"zone": N, "bypass": true|false}` para una zona, o `{"all_open": true, "partition": P}` para **anular de golpe todas las zonas abiertas** de una partición. Pensado para desbloquear un **armado rechazado por zonas abiertas** (`0x0900 → 0x01`) desde la CRA. Nota: cada bypass reconecta la sesión ITv2, así que con varias zonas puede tardar.
 
