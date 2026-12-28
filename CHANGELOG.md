@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## 0.10.0 · 29/12/2026
+
+- **Nuevo: eliges la conexión al instalar.** Tres formas, cambiables luego sin perder nada:
+  - **Nube** (serie + PIN), como hasta ahora.
+  - **Red de casa** (IP de la central, ITv2 3064).
+  - **A través del add-on BOSS ABS Install** (*bridge*): la integración **no abre su propia sesión** con la central; lee el estado y manda las órdenes a través del add-on, que es quien mantiene la única sesión ITv2. Así **el add-on, esta integración y la CRA Receptora funcionan a la vez**. No hace falta PIN y **el add-on se localiza solo** (solo pones su token).
+- **Nuevo panel lateral único «Bentel»** con tres pestañas: **Bentel Absoluta** (principal, la alarma y el plano), **CRA** y **ABS** (los add-ons embebidos). Una sola entrada en la barra en vez de tres.
+- **Migración automática:** los servidores que ya tenían las repos pasan solos a la nueva distribución al actualizar, **sin perder datos**; los iconos sueltos de CRA y ABS se recogen bajo el panel «Bentel» (reversible desde cada add-on).
+- **Nuevo: copia de seguridad.** Botón en el panel para **descargar y restaurar** el plano y los ajustes (mapeo de cámaras, destinos, voz/Alexa). Contiene contraseñas: guárdala en lugar seguro.
+- En modo *bridge* la cámara de la zona sigue grabándose al saltar; el registro fino de eventos lo lleva la CRA por Fibro.
+
 ## 0.9.0 · 19/12/2026
 
 - **Nuevo: hablar con la casa.** Un botón en la tarjeta llama a la central para escuchar y hablar por la estación de audio AS100. Está en **Opciones → Hablar con la casa**.

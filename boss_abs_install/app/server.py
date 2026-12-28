@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import sys
+import time
 
 from aiohttp import web
 
@@ -325,6 +326,32 @@ async def api_config_upload(request):
                               "model": data.get("model")})
 
 
+async def api_backup(request):
+    """Descarga la copia de seguridad: la instantanea de configuracion guardada
+    en /data, tal cual, para volver a importarla cuando haga falta. Contiene
+    datos sensibles (codigos, telefonos): guardala en lugar seguro. El ingress ya
+    exige autenticacion de Home Assistant."""
+    path = "/data/boss_config.json"
+    if not os.path.exists(path):
+        return web.json_response(
+            {"error": "No hay configuracion guardada que respaldar. Importa una primero."},
+            status=404,
+        )
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except Exception as e:  # noqa: BLE001
+        return web.json_response({"error": f"No pude leer la copia: {e}"}, status=500)
+    stamp = time.strftime("%Y-%m-%d_%H-%M-%S")
+    return web.Response(
+        body=raw,
+        content_type="application/json",
+        headers={
+            "Content-Disposition": f'attachment; filename="boss_abs_install_backup_{stamp}.json"'
+        },
+    )
+
+
 async def panel_page(request):
     return web.Response(text=PANEL_HTML, content_type="text/html")
 
@@ -396,6 +423,7 @@ def main():
     app.router.add_post("/api/refresh", api_refresh)
     app.router.add_get("/api/config", api_config)
     app.router.add_post("/api/config/upload", api_config_upload)
+    app.router.add_get("/api/backup", api_backup)
     app.router.add_post("/api/clear", api_clear)
     app.router.add_get("/api/logs", api_logs)
     app.router.add_post("/api/logs/clear", api_logs_clear)
@@ -475,6 +503,7 @@ PANEL_HTML = """<!DOCTYPE html>
   <label class="chk"><input type="checkbox" id="cfg-reveal" onchange="loadConfig()"> Mostrar valores sensibles</label>
   <input type="file" id="cfg-file" accept="application/json,.json" style="display:none" onchange="uploadCfg(this)">
   <button class="d" onclick="document.getElementById('cfg-file').click()">Importar .json</button>
+  <button class="d" onclick="backupCfg()" title="Descarga la configuración guardada (contiene datos sensibles)">💾 Copia de seguridad</button>
  </div>
  <div id="cfg-body"></div>
 </div>
@@ -612,6 +641,18 @@ async function loadConfig(){
  const rev=document.getElementById('cfg-reveal').checked?'?reveal=1':'';
  try{ CFG=await (await fetch('api/config'+rev)).json(); }catch(e){ CFG={available:false}; }
  renderConfig();
+}
+async function backupCfg(){
+ try{
+   const r=await fetch('api/backup');
+   if(!r.ok){ const d=await r.json().catch(()=>({})); alert('No hay copia: '+(d.error||r.status)); return; }
+   const blob=await r.blob();
+   const cd=r.headers.get('Content-Disposition')||'';
+   const m=cd.match(/filename="([^"]+)"/);
+   const a=document.createElement('a');
+   a.href=URL.createObjectURL(blob); a.download=m?m[1]:'boss_abs_install_backup.json';
+   document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(a.href);
+ }catch(e){ alert('Error descargando la copia: '+e); }
 }
 async function uploadCfg(inp){
  const f=inp.files[0]; if(!f){return;}

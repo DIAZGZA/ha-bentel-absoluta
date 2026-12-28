@@ -179,6 +179,30 @@ flowchart LR
   B --> A
 ```
 
+### 🧩 Cómo se conecta la integración (eliges al instalar)
+
+La central **solo admite una sesión ITv2 a la vez**, así que al añadir la integración eliges cómo lee la central. Puedes cambiarlo luego sin perder nada:
+
+| Modo | Qué pide | ¿La sesión ITv2? | ¿A la vez con el add-on? |
+|---|---|---|---|
+| **Nube** | Serie + PIN | Nadie la ocupa | ✅ Sí |
+| **Red de casa** | IP de la central + PIN | La integración | ❌ BOSS a demanda |
+| **Bridge (BOSS)** | Token del add-on (se **autodescubre**) | El add-on, compartida | ✅ Sí |
+
+Con el modo **bridge**, el add-on, la integración y la CRA funcionan **a la vez**: el add-on mantiene la sesión y la integración la lee. La cámara de la zona se sigue grabando al saltar; el registro fino de eventos lo lleva la CRA por Fibro.
+
+### 🧭 Un solo panel «Bentel»
+
+La integración añade **una sola entrada «Bentel»** en la barra lateral con tres pestañas: **Bentel Absoluta** (principal, la alarma y el plano), **CRA** y **ABS** (los add-ons embebidos). Así la barra no se llena con tres iconos: al actualizar, los de CRA y ABS se recogen bajo «Bentel» de forma automática y **sin perder datos** (reversible desde cada add-on).
+
+### 💾 Copias de seguridad
+
+- **Integración:** botón en el panel «Bentel» para **descargar y restaurar** el plano y los ajustes (cámaras, destinos, voz/Alexa).
+- **BOSS ABS Install:** botón **Copia de seguridad** (pestaña Configuración) que descarga la instantánea de configuración de instalador.
+- **CRA Receptora:** export/import de abonados e histórico, con contraseña opcional.
+
+Todas contienen datos sensibles (códigos, contraseñas): guárdalas en lugar seguro.
+
 ## 💡 Qué debes saber
 
 - **Sin luz o sin red no hay avisos.** Pon Home Assistant y el router en un SAI.

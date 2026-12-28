@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+- **Nuevo: botón «Copia de seguridad»** (pestaña Configuración): descarga la instantánea de configuración de instalador guardada, lista para volver a importarla. Nuevo endpoint `/api/backup`. Contiene datos sensibles (códigos, teléfonos): guárdala en lugar seguro. La restauración es el botón **Importar .json** de siempre.
+- El add-on puede recogerse bajo el panel lateral único **«Bentel»** de la integración (su icono suelto de la barra se oculta solo al actualizar la integración; reversible).
+
 ## 0.4.1
 - Corregido el enlace **`url`** del add-on: apuntaba al repositorio antiguo (`Ha_addon_BOSS_ABS_INSTALL`, ya archivado) y ahora apunta al unificado `ha-bentel-absoluta`. Resto del traslado del add-on.
 

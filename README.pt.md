@@ -53,7 +53,31 @@ A receção por SIA DC-09 e por linha telefónica só foi testada com uma centra
 
 ## 🔗 Usar os dois
 
-Com uma Bentel Absoluta, instala os dois: a integração lê a central e a CRA Receptora recebe dela o alarme, a zona e o utilizador.
+Com uma Bentel Absoluta, instala os dois: a integração lê a central e a CRA Receptora recebe dela o alarme, a zona e o utilizador. Com **BOSS ABS Install**, a CRA pode ainda **comandar a central partilhando a sua única sessão ITv2** (bridge): põe o mesmo token nos dois e ativa `absoluta_bridge` na CRA.
+
+### 🧩 Como a integração se liga (escolhes ao instalar)
+
+A central só admite **uma sessão ITv2 de cada vez**, por isso ao adicionar a integração escolhes como lê a central. Podes mudar depois sem perder nada:
+
+| Modo | Pede | A sessão ITv2? | Ao mesmo tempo que o add-on? |
+|---|---|---|---|
+| **Nuvem** | Número de série + PIN | Ninguém a ocupa | ✅ Sim |
+| **Rede de casa** | IP da central + PIN | A integração | ❌ BOSS a pedido |
+| **Bridge (BOSS)** | O token do add-on (**descoberto sozinho**) | O add-on, partilhada | ✅ Sim |
+
+No modo **bridge**, o add-on, a integração e a CRA funcionam **ao mesmo tempo**: o add-on mantém a sessão e a integração lê-a. A câmara da zona continua a ser gravada ao disparar; o registo detalhado de eventos fica a cargo da CRA via Fibro.
+
+### 🧭 Um único painel «Bentel»
+
+A integração adiciona **uma só entrada «Bentel»** na barra lateral, com três separadores: **Bentel Absoluta** (o principal, o alarme e a planta), **CRA** e **ABS** (os add-ons embebidos). A barra não fica cheia com três ícones: ao atualizar, as entradas da CRA e do ABS são recolhidas sob «Bentel» automaticamente e **sem perder dados** (reversível a partir de cada add-on).
+
+### 💾 Cópias de segurança
+
+- **Integração:** um botão no painel «Bentel» para **descarregar e restaurar** a planta e as definições (câmaras, destinos, voz/Alexa).
+- **BOSS ABS Install:** um botão **Cópia de segurança** (separador Configuração) que descarrega o instantâneo da configuração de instalador.
+- **CRA Receptora:** exportar/importar assinantes e histórico, com palavra-passe opcional.
+
+Todas contêm dados sensíveis (códigos, palavras-passe): guarda-as em lugar seguro.
 
 ## 🙏 Créditos e licenças
 

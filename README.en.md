@@ -53,7 +53,31 @@ SIA DC-09 and phone-line reception have only been tested with a simulated panel 
 
 ## 🔗 Using both
 
-With a Bentel Absoluta, install both: the integration reads the panel, and CRA Receptora gets the alarm, the zone and the user from it.
+With a Bentel Absoluta, install both: the integration reads the panel, and CRA Receptora gets the alarm, the zone and the user from it. With **BOSS ABS Install**, CRA can also **control the panel by sharing its single ITv2 session** (bridge): set the same token in both and turn on `absoluta_bridge` in CRA.
+
+### 🧩 How the integration connects (you pick when installing)
+
+The panel allows **only one ITv2 session at a time**, so when you add the integration you choose how it reads the panel. You can change it later without losing anything:
+
+| Mode | Asks for | The ITv2 session? | At the same time as the add-on? |
+|---|---|---|---|
+| **Cloud** | Serial + PIN | Nobody holds it | ✅ Yes |
+| **Home network** | Panel IP + PIN | The integration | ❌ BOSS on demand |
+| **Bridge (BOSS)** | The add-on token (**auto-discovered**) | The add-on, shared | ✅ Yes |
+
+In **bridge** mode the add-on, the integration and CRA all run **at the same time**: the add-on holds the session and the integration reads it. The zone's camera is still recorded on alarm; the fine event log is handled by CRA over Fibro.
+
+### 🧭 A single "Bentel" panel
+
+The integration adds **one sidebar entry, "Bentel"**, with three tabs: **Bentel Absoluta** (the main one, alarm and floor plan), **CRA** and **ABS** (the add-ons embedded). The sidebar is not cluttered with three icons: on update, the CRA and ABS entries are tidied under "Bentel" automatically and **without losing data** (reversible from each add-on).
+
+### 💾 Backups
+
+- **Integration:** a button in the "Bentel" panel to **download and restore** the floor plan and the settings (cameras, destinations, voice/Alexa).
+- **BOSS ABS Install:** a **Backup** button (Configuration tab) that downloads the installer configuration snapshot.
+- **CRA Receptora:** export/import of accounts and history, with an optional password.
+
+They all contain sensitive data (codes, passwords): keep them safe.
 
 ## 🙏 Credits and licences
 

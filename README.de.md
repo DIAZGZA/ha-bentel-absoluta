@@ -53,7 +53,31 @@ Der Empfang über SIA DC-09 und Telefonleitung wurde nur mit einer simulierten Z
 
 ## 🔗 Beide zusammen
 
-Mit einer Bentel Absoluta installierst du beide: Die Integration liest die Zentrale, und CRA Receptora erhält von ihr Alarm, Zone und Benutzer.
+Mit einer Bentel Absoluta installierst du beide: Die Integration liest die Zentrale, und CRA Receptora erhält von ihr Alarm, Zone und Benutzer. Mit **BOSS ABS Install** kann CRA die Zentrale zusätzlich **steuern, indem sie deren einzige ITv2-Sitzung teilt** (Bridge): denselben Token in beiden setzen und `absoluta_bridge` in CRA aktivieren.
+
+### 🧩 Wie sich die Integration verbindet (du wählst bei der Installation)
+
+Die Zentrale erlaubt **nur eine ITv2-Sitzung gleichzeitig**, daher wählst du beim Hinzufügen der Integration, wie sie die Zentrale liest. Später ohne Datenverlust änderbar:
+
+| Modus | Fragt nach | Die ITv2-Sitzung? | Gleichzeitig mit dem Add-on? |
+|---|---|---|---|
+| **Cloud** | Seriennummer + PIN | Niemand belegt sie | ✅ Ja |
+| **Heimnetz** | IP der Zentrale + PIN | Die Integration | ❌ BOSS nach Bedarf |
+| **Bridge (BOSS)** | Der Token des Add-ons (**wird selbst gefunden**) | Das Add-on, geteilt | ✅ Ja |
+
+Im **Bridge**-Modus laufen das Add-on, die Integration und CRA **gleichzeitig**: Das Add-on hält die Sitzung, die Integration liest sie. Die Kamera der Zone wird bei Alarm weiterhin aufgezeichnet; das detaillierte Ereignisprotokoll übernimmt CRA über Fibro.
+
+### 🧭 Ein einziges „Bentel"-Panel
+
+Die Integration fügt **einen einzigen Eintrag „Bentel"** in der Seitenleiste hinzu, mit drei Reitern: **Bentel Absoluta** (der Haupt­reiter, Alarm und Grundriss), **CRA** und **ABS** (die eingebetteten Add-ons). Die Leiste wird nicht mit drei Symbolen überladen: beim Update werden die Einträge von CRA und ABS automatisch unter „Bentel" zusammengeführt und **ohne Datenverlust** (pro Add-on umkehrbar).
+
+### 💾 Sicherungen
+
+- **Integration:** eine Schaltfläche im „Bentel"-Panel zum **Herunterladen und Wiederherstellen** von Grundriss und Einstellungen (Kameras, Ziele, Sprache/Alexa).
+- **BOSS ABS Install:** eine Schaltfläche **Sicherung** (Reiter Konfiguration), die den Schnappschuss der Errichter-Konfiguration herunterlädt.
+- **CRA Receptora:** Export/Import von Teilnehmern und Verlauf, mit optionalem Passwort.
+
+Alle enthalten sensible Daten (Codes, Passwörter): sicher aufbewahren.
 
 ## 🙏 Danksagung und Lizenzen
 

@@ -50,11 +50,14 @@ from .api import (
     BentelAbsolutaConnectionError,
     generate_client_id,
 )
+from .bridge import BridgeAuthError, BridgeError, async_check_bridge
 from .const import (
     ALEXA_COMMAND,
     ALEXA_ENABLED,
     ALEXA_ENTITY,
     CONF_ALEXA,
+    CONF_BRIDGE_TOKEN,
+    CONF_BRIDGE_URL,
     CONF_CLIENT_ID,
     CONF_CODE,
     CONF_CODE_ARM,
@@ -190,6 +193,11 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Pick how to reach the panel: the home network, the add-on bridge, or the cloud."""
+        return self.async_show_menu(step_id="user", menu_options=["cloud", "local", "bridge"])
+
+    async def async_step_cloud(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The cloud: serial + PIN, validated against Absoluta's own servers."""
         errors: dict[str, str] = {}
         if user_input is not None:
             await self.async_set_unique_id(user_input[CONF_SERIAL])
@@ -216,7 +224,92 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
                     },
                 )
 
-        return self.async_show_form(step_id="user", data_schema=_USER_SCHEMA, errors=errors)
+        return self.async_show_form(step_id="cloud", data_schema=_USER_SCHEMA, errors=errors)
+
+    async def async_step_local(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The home network: the panel's own ABS-IP module (ITv2, port 3064)."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            await self.async_set_unique_id(user_input[CONF_SERIAL])
+            self._abort_if_unique_id_configured()
+            host = user_input[CONF_HOST].strip()
+            port = int(user_input[CONF_PORT])
+            try:
+                await _check_local(host, port, user_input[CONF_PIN])
+            except CannotConnect:
+                errors["base"] = "cannot_connect"
+            except InvalidAuth:
+                errors["base"] = "invalid_auth"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected exception during Bentel Absoluta local setup")
+                errors["base"] = "unknown"
+            else:
+                return self.async_create_entry(
+                    title=user_input[CONF_NAME],
+                    data={
+                        CONF_NAME: user_input[CONF_NAME],
+                        CONF_SERIAL: user_input[CONF_SERIAL],
+                        CONF_PIN: user_input[CONF_PIN],
+                        CONF_HOST: host,
+                        CONF_PORT: port,
+                    },
+                )
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                vol.Required(CONF_SERIAL): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                vol.Required(CONF_PIN): TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD)),
+                vol.Required(CONF_HOST): TextSelector(),
+                vol.Required(CONF_PORT, default=DEFAULT_LOCAL_PORT): NumberSelector(
+                    NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
+                ),
+            }
+        )
+        return self.async_show_form(step_id="local", data_schema=schema, errors=errors)
+
+    async def async_step_bridge(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """The add-on bridge: share the BOSS ABS Install session, no PIN needed.
+
+        The add-on is found by itself; the URL is only asked for as an override.
+        """
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            await self.async_set_unique_id(user_input[CONF_SERIAL])
+            self._abort_if_unique_id_configured()
+            url = user_input.get(CONF_BRIDGE_URL, "").strip()
+            session = async_get_clientsession(self.hass)
+            try:
+                await async_check_bridge(session, url, user_input[CONF_BRIDGE_TOKEN])
+            except BridgeAuthError:
+                errors["base"] = "invalid_auth"
+            except BridgeError:
+                errors["base"] = "cannot_connect"
+            except Exception:  # noqa: BLE001
+                _LOGGER.exception("Unexpected exception during Bentel Absoluta bridge setup")
+                errors["base"] = "unknown"
+            else:
+                data = {
+                    CONF_NAME: user_input[CONF_NAME],
+                    CONF_SERIAL: user_input[CONF_SERIAL],
+                    CONF_PIN: "",
+                    CONF_BRIDGE_TOKEN: user_input[CONF_BRIDGE_TOKEN],
+                }
+                if url:
+                    data[CONF_BRIDGE_URL] = url
+                return self.async_create_entry(title=user_input[CONF_NAME], data=data)
+
+        schema = vol.Schema(
+            {
+                vol.Required(CONF_NAME): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                vol.Required(CONF_SERIAL): TextSelector(TextSelectorConfig(type=TextSelectorType.TEXT)),
+                vol.Required(CONF_BRIDGE_TOKEN): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD)
+                ),
+                vol.Optional(CONF_BRIDGE_URL): TextSelector(),
+            }
+        )
+        return self.async_show_form(step_id="bridge", data_schema=schema, errors=errors)
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:
         return await self.async_step_reauth_confirm()

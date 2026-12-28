@@ -2,12 +2,51 @@
   "config": {
     "step": {
       "user": {
-        "title": "Conecta tu central Bentel Absoluta",
+        "title": "Cómo conectar con tu central Bentel Absoluta",
+        "description": "Elige una forma. Podrás cambiarla luego sin perder nada.",
+        "menu_options": {
+          "cloud": "Nube (serie + PIN)",
+          "local": "Red de casa (IP de la central)",
+          "bridge": "A través del add-on BOSS ABS Install"
+        }
+      },
+      "cloud": {
+        "title": "Conectar por la nube",
         "description": "Escribe el número de serie de la central y el PIN: los mismos datos que pide la app Absoluta. No hace falta ninguna cuenta.",
         "data": {
           "name": "Nombre",
           "serial": "Número de serie de la central",
           "pin": "PIN"
+        }
+      },
+      "local": {
+        "title": "Conectar por la red de casa",
+        "description": "Home Assistant habla directamente con el módulo ABS-IP de la central, sin internet. Ocupa la única sesión de integración de la central, así que la app del móvil y el BOSS no pueden estar conectados a la vez.",
+        "data": {
+          "name": "Nombre",
+          "serial": "Número de serie de la central",
+          "pin": "PIN",
+          "host": "Dirección IP de la central (módulo ABS-IP)",
+          "port": "Puerto"
+        },
+        "data_description": {
+          "host": "Resérvala en el router para que no cambie. No abras nunca este puerto a internet: la conexión no va cifrada.",
+          "port": "3064, salvo que el instalador lo cambiara."
+        }
+      },
+      "bridge": {
+        "title": "Conectar a través del add-on BOSS ABS Install",
+        "description": "El add-on mantiene la única sesión de la central y esta integración la lee, así que el add-on, esta integración y la CRA receptora pueden funcionar a la vez. Aquí no hace falta PIN. El add-on se localiza solo; rellena la dirección únicamente para forzarla.",
+        "data": {
+          "name": "Nombre",
+          "serial": "Número de serie de la central",
+          "bridge_token": "Token del bridge (el del add-on)",
+          "bridge_url": "Dirección del add-on (opcional)"
+        },
+        "data_description": {
+          "serial": "El identificador que quieras; solo sirve para nombrar esta central en Home Assistant.",
+          "bridge_token": "El mismo token configurado en las opciones del add-on BOSS ABS Install.",
+          "bridge_url": "Déjala vacía para localizar el add-on automáticamente. Ejemplo: http://0f39764b-boss-abs-install:8099"
         }
       },
       "reauth_confirm": {
@@ -253,6 +292,15 @@
     },
     "alexa_unavailable": {
       "message": "El Echo no responde. Comprueba que esté encendido y conectado en Home Assistant."
+    },
+    "bridge_not_found": {
+      "message": "No se encuentra el add-on BOSS ABS Install. Comprueba que está instalado y en marcha."
+    },
+    "bridge_token": {
+      "message": "El add-on ha rechazado el token del bridge. Comprueba que coincide con el configurado en el add-on."
+    },
+    "arming_disabled": {
+      "message": "El armado está desactivado en el add-on BOSS ABS Install. Activa «arming_enabled» en sus opciones."
     }
   },
   "selector": {

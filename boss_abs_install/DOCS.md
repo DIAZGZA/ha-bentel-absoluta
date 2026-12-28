@@ -75,6 +75,22 @@ add-on los **enmascara** por defecto; puedes revelarlos con la casilla *Mostrar
 valores sensibles*. **No subas** esa instantanea a ningun repositorio ni la
 compartas; en este proyecto esta excluida por `.gitignore`.
 
+## Copia de seguridad
+
+En la pestana **Configuracion**, el boton **💾 Copia de seguridad** descarga la
+instantanea de configuracion guardada (el `boss_config.json` actual), lista para
+volver a importarla con **Importar .json**. Contiene datos **sensibles**
+(codigos, telefonos): guardala en lugar seguro.
+
+## Panel unico «Bentel»
+
+Si usas tambien la integracion **Bentel Absoluta** (0.10.0 o posterior), este
+add-on aparece como la pestana **ABS** dentro del panel lateral unico **«Bentel»**,
+junto con la CRA y la propia integracion. La integracion puede ademas leer la
+central **a traves de este add-on** (modo *bridge*): asi el add-on, la integracion
+y la CRA funcionan a la vez sin pelearse por la unica sesion ITv2. Solo tienes que
+poner un **`bridge_token`** aqui y elegir el modo *bridge* al anadir la integracion.
+
 ## Creditos
 
 El cliente ITv2 reutiliza el trabajo del proyecto

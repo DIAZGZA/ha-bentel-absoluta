@@ -13,6 +13,19 @@ CONF_CLIENT_ID = "client_id"
 # With a host in the entry, the panel is reached through the home network.
 DEFAULT_LOCAL_PORT = 3064
 
+# ---- Bridge mode: read the panel through the BOSS ABS Install add-on ----
+# With a bridge token in the entry, the integration does NOT open its own ITv2
+# session (which the panel allows only one of): it reads the state and sends
+# commands through the add-on's REST bridge, so the add-on, this integration
+# and the CRA receptora can all run at the same time.
+CONF_BRIDGE_TOKEN = "bridge_token"
+CONF_BRIDGE_URL = "bridge_url"  # optional; empty means auto-discover the add-on
+DEFAULT_BRIDGE_PORT = 8099
+BRIDGE_ADDON_SUFFIX = "boss_abs_install"
+# The bridge is a cheap local poll (the add-on holds the live session), so it
+# can be polled often without ever contending for the panel's connection.
+DEFAULT_BRIDGE_INTERVAL = 5  # seconds
+
 # Optional Home Assistant code, unrelated to the panel PIN.
 CONF_CODE = "code"
 CONF_CODE_ARM = "code_arm_required"

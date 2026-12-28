@@ -17,7 +17,8 @@ Acceso de **instalador** a una central **Bentel Absoluta** por IP (ABS-IP, proto
 | 🚫 **Anular zonas (bypass)** | Excluir/readmitir zonas, o anular todas las abiertas, para desbloquear un armado rechazado |
 | 🧹 **Avisos del panel** | Lista de fallos/tampers y botones para borrarlos (todo / fallos / tampers / memoria) |
 | 📋 **Config de instalador** | Vista de la instantánea exportada de BOSS (valores sensibles enmascarados) |
-| 🌉 **Bridge** | Comparte su única sesión ITv2 con otros add-ons (p. ej. **CRA Receptora**) |
+| 💾 **Copia de seguridad** | Botón para descargar la configuración guardada y volver a importarla |
+| 🌉 **Bridge** | Comparte su única sesión ITv2 con otros add-ons (p. ej. **CRA Receptora**) y con la integración |
 
 ## 🚀 Empezar
 
@@ -29,7 +30,7 @@ Los detalles están en la pestaña **Documentación**.
 
 ## 🌉 Bridge: una sola sesión compartida
 
-Como la central solo admite una conexión ITv2, este add-on es el **único dueño** de esa sesión y expone una API local protegida con `bridge_token` (`/api/state`, `/api/arm`, `/api/disarm`, `/api/bypass`, `/api/clear`). Así la **[CRA Receptora](https://github.com/DIAZGZA/ha-bentel-absoluta)** puede ver el estado y operar la central **sin abrir una segunda sesión**.
+Como la central solo admite una conexión ITv2, este add-on es el **único dueño** de esa sesión y expone una API local protegida con `bridge_token` (`/api/state`, `/api/arm`, `/api/disarm`, `/api/bypass`, `/api/clear`). Así la **[CRA Receptora](https://github.com/DIAZGZA/ha-bentel-absoluta)** y la **integración Bentel Absoluta** (modo *bridge*) pueden ver el estado y operar la central **sin abrir una segunda sesión** — los tres a la vez. La integración lo **autodescubre** con solo el token, y lo muestra como la pestaña **ABS** del panel lateral único **«Bentel»**.
 
 ## ⚠️ Qué debes saber
 

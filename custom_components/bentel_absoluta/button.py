@@ -25,8 +25,9 @@ async def async_setup_entry(
         BentelAbsolutaReadNow(coordinator, *device),
         BentelAbsolutaClearEvents(coordinator, *device),
     ]
-    # The cloud has no known order for this one.
-    if isinstance(coordinator, LocalCoordinator):
+    # The cloud has no known order for this one; the local and bridge
+    # coordinators both implement it.
+    if hasattr(coordinator, "async_clear_alarm_memory"):
         buttons.append(BentelAbsolutaClearMemory(coordinator, *device))
     alexa = entry.runtime_data.alexa
     registry = er.async_get(hass)

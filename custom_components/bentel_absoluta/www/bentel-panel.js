@@ -1,0 +1,254 @@
+/*
+ * Bentel side panel.
+ *
+ * One sidebar entry, "Bentel", with three sub-screens as tabs:
+ *   - Bentel Absoluta (the main one): the integration's own card.
+ *   - CRA: the CRA Receptora add-on, embedded through its ingress.
+ *   - ABS: the BOSS ABS Install add-on, embedded through its ingress.
+ *
+ * The add-ons are found by themselves (their slug ends in a known suffix), so
+ * nothing has to be configured by hand. Keeping all three here means the
+ * sidebar is not cluttered with one entry each.
+ */
+const LANG = (document.documentElement.lang || "es").slice(0, 2);
+const T = {
+  es: { main: "Bentel Absoluta", cra: "CRA", abs: "ABS", menu: "Menú",
+        noHassio: "Esta pantalla necesita Home Assistant con Supervisor (HAOS).",
+        notFound: (n) => `No se encuentra el add-on «${n}». Instálalo desde la tienda.`,
+        loading: "Cargando…",
+        backup: "💾 Copia de seguridad", restore: "♻️ Restaurar",
+        backupHint: "Guarda o restaura el plano y los ajustes. Contiene contraseñas de cámaras: guárdalo en lugar seguro.",
+        restored: (n) => `Restaurado en ${n} central(es).`, noData: "No hay nada que restaurar aquí." },
+  en: { main: "Bentel Absoluta", cra: "CRA", abs: "ABS", menu: "Menu",
+        noHassio: "This screen needs Home Assistant with Supervisor (HAOS).",
+        notFound: (n) => `The “${n}” add-on could not be found. Install it from the store.`,
+        loading: "Loading…",
+        backup: "💾 Backup", restore: "♻️ Restore",
+        backupHint: "Save or restore the floor plan and settings. It holds camera passwords: keep it safe.",
+        restored: (n) => `Restored onto ${n} panel(s).`, noData: "Nothing to restore here." },
+}[["es", "en"].includes(LANG) ? LANG : "en"];
+
+// Which add-on each tab embeds, matched by the end of its slug.
+const TABS = [
+  { id: "main", label: T.main },
+  { id: "cra", label: T.cra, suffix: "cra_receptora" },
+  { id: "abs", label: T.abs, suffix: "boss_abs_install" },
+];
+
+const STYLE = `
+:host { display: block; height: 100%; background: var(--primary-background-color); color: var(--primary-text-color); }
+.bar { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 8px;
+  background: var(--app-header-background-color, var(--primary-color)); color: var(--app-header-text-color, #fff); }
+.bar .title { font-size: 20px; font-weight: 500; margin-right: 8px; }
+.bar ha-icon-button { --mdc-icon-button-size: 40px; color: inherit; }
+.tabs { display: flex; gap: 4px; flex: 1; overflow-x: auto; }
+.tab { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0 16px; height: 56px;
+  opacity: .8; border-bottom: 3px solid transparent; white-space: nowrap; }
+.tab[aria-selected="true"] { opacity: 1; border-bottom-color: currentColor; font-weight: 600; }
+.body { position: relative; height: calc(100% - 56px); overflow: auto; }
+.screen { position: absolute; inset: 0; overflow: auto; }
+.screen[hidden] { display: none; }
+.screen.main { padding: 12px; }
+iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
+.note { padding: 32px; text-align: center; color: var(--secondary-text-color); }
+.foot { margin-top: 16px; padding: 12px; border-top: 1px solid var(--divider-color);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.foot .hint { flex: 1; min-width: 200px; color: var(--secondary-text-color); font-size: 13px; }
+.foot button { font: inherit; cursor: pointer; padding: 8px 14px; border-radius: 10px;
+  border: 1px solid var(--divider-color); background: var(--card-background-color); color: inherit; }
+`;
+
+class BentelPanel extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._hass = null;
+    this._active = "main";
+    this._screens = {};
+    this._ready = {};
+    this._built = false;
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._built) this._build();
+    const card = this._screens.main && this._screens.main._card;
+    if (card) card.hass = hass;
+  }
+  get hass() { return this._hass; }
+
+  set narrow(v) { this._narrow = v; this._syncMenu(); }
+
+  _build() {
+    this._built = true;
+    const root = this.shadowRoot;
+    root.innerHTML = "";
+    root.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
+
+    const bar = el("div", "bar");
+    this._menuBtn = document.createElement("ha-icon-button");
+    this._menuBtn.label = T.menu;
+    this._menuBtn.addEventListener("click", () =>
+      this.dispatchEvent(new CustomEvent("hass-toggle-menu", { bubbles: true, composed: true })));
+    const ic = document.createElement("ha-icon");
+    ic.icon = "mdi:menu";
+    this._menuBtn.append(ic);
+    bar.append(this._menuBtn, Object.assign(el("div", "title"), { textContent: "Bentel" }));
+
+    const tabs = el("div", "tabs");
+    this._tabBtns = {};
+    for (const tab of TABS) {
+      const b = el("button", "tab");
+      b.textContent = tab.label;
+      b.setAttribute("role", "tab");
+      b.addEventListener("click", () => this._select(tab.id));
+      this._tabBtns[tab.id] = b;
+      tabs.append(b);
+    }
+    bar.append(tabs);
+    root.append(bar);
+
+    const body = el("div", "body");
+    for (const tab of TABS) {
+      const s = el("div", "screen" + (tab.id === "main" ? " main" : ""));
+      s.hidden = tab.id !== this._active;
+      this._screens[tab.id] = s;
+      body.append(s);
+    }
+    root.append(body);
+
+    // The main screen is the integration's own card; it finds its entities.
+    const card = document.createElement("bentel-absoluta-card");
+    card.setConfig({});
+    if (this._hass) card.hass = this._hass;
+    this._screens.main._card = card;
+    this._screens.main.append(card);
+    this._screens.main.append(this._buildBackup());
+
+    this._select(this._active);
+    this._syncMenu();
+  }
+
+  _syncMenu() {
+    if (this._menuBtn) this._menuBtn.style.display = this._narrow ? "" : "none";
+  }
+
+  // ---- backup / restore of the plan and options ----
+
+  _buildBackup() {
+    const foot = el("div", "foot");
+    const save = el("button");
+    save.textContent = T.backup;
+    save.addEventListener("click", () => this._exportBackup());
+    const file = document.createElement("input");
+    file.type = "file";
+    file.accept = "application/json,.json";
+    file.style.display = "none";
+    file.addEventListener("change", () => this._importBackup(file));
+    const restore = el("button");
+    restore.textContent = T.restore;
+    restore.addEventListener("click", () => file.click());
+    foot.append(save, restore, file, Object.assign(el("div", "hint"), { textContent: T.backupHint }));
+    return foot;
+  }
+
+  async _exportBackup() {
+    try {
+      const data = await this._hass.connection.sendMessagePromise({ type: "bentel_absoluta/backup/export" });
+      if (!data || !(data.panels || []).length) return alert(T.noData);
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `bentel_absoluta_backup_${stamp}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+    } catch (err) {
+      alert(String(err && err.message ? err.message : err));
+    }
+  }
+
+  async _importBackup(file) {
+    const f = file.files[0];
+    file.value = "";
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      const res = await this._hass.connection.sendMessagePromise({
+        type: "bentel_absoluta/backup/import",
+        data,
+      });
+      alert(T.restored(res ? res.restored : 0));
+    } catch (err) {
+      alert(String(err && err.message ? err.message : err));
+    }
+  }
+
+  _select(id) {
+    this._active = id;
+    for (const tab of TABS) {
+      this._screens[tab.id].hidden = tab.id !== id;
+      this._tabBtns[tab.id].setAttribute("aria-selected", String(tab.id === id));
+    }
+    const tab = TABS.find((t) => t.id === id);
+    if (tab && tab.suffix && !this._ready[id]) {
+      this._ready[id] = true;
+      this._embedAddon(this._screens[id], tab);
+    }
+  }
+
+  // ---- embed an add-on through its ingress ----
+
+  async _embedAddon(screen, tab) {
+    screen.append(Object.assign(el("div", "note"), { textContent: T.loading }));
+    const hass = this._hass;
+    if (!hass || !hass.callApi) return this._fail(screen, T.noHassio);
+    try {
+      const addons = (await hass.callApi("GET", "hassio/addons")).data.addons || [];
+      const found = addons.find((a) => String(a.slug || "").endsWith(tab.suffix));
+      if (!found) return this._fail(screen, T.notFound(tab.label));
+      const info = (await hass.callApi("GET", `hassio/addons/${found.slug}/info`)).data || {};
+      const session = (await hass.callApi("POST", "hassio/ingress/session")).data.session;
+      document.cookie = `ingress_session=${session};path=/;SameSite=Strict`;
+      // Keep the ingress session alive while the panel is open.
+      this._keepAlive(session);
+      const frame = document.createElement("iframe");
+      frame.src = info.ingress_url;
+      frame.setAttribute("allow", "fullscreen; microphone; camera");
+      screen.innerHTML = "";
+      screen.append(frame);
+    } catch (err) {
+      this._fail(screen, T.noHassio);
+      // eslint-disable-next-line no-console
+      console.error("Bentel panel: could not embed", tab.suffix, err);
+    }
+  }
+
+  _keepAlive(session) {
+    if (this._alive) return;
+    this._alive = setInterval(() => {
+      if (!this.isConnected) { clearInterval(this._alive); this._alive = null; return; }
+      if (this._hass && this._hass.callApi)
+        this._hass.callApi("POST", "hassio/ingress/validate_session", { session }).catch(() => {});
+    }, 60000);
+  }
+
+  _fail(screen, text) {
+    screen.innerHTML = "";
+    screen.append(Object.assign(el("div", "note"), { textContent: text }));
+  }
+
+  disconnectedCallback() {
+    if (this._alive) { clearInterval(this._alive); this._alive = null; }
+  }
+}
+
+function el(tag, cls) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  return e;
+}
+
+if (!customElements.get("bentel-panel")) customElements.define("bentel-panel", BentelPanel);

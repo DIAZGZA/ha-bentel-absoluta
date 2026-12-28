@@ -19,9 +19,11 @@ from homeassistant.helpers.typing import ConfigType
 
 from .alexa import AlexaCall
 from .api import BentelAbsolutaApiClient
-from .const import CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
+from .backup import async_register_backup
+from .bridge import BridgeCoordinator
+from .const import CONF_BRIDGE_TOKEN, CONF_CLIENT_ID, CONF_NAME, CONF_SERIAL, DOMAIN
 from .coordinator import BentelAbsolutaCoordinator, cleared_store, sync_store
-from .frontend import async_register_card
+from .frontend import async_register_card, async_register_panel, async_tidy_sidebar
 from .grabacion import GestorGrabacion
 from .local import LocalCoordinator, modes_store
 from .plan import async_register_plan, plan_store
@@ -53,16 +55,23 @@ type BentelAbsolutaConfigEntry = ConfigEntry[BentelAbsolutaData]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Make the dashboard card available."""
+    """Make the dashboard card and the unified "Bentel" side panel available."""
     await async_register_card(hass)
+    await async_register_panel(hass)
     async_register_plan(hass)
+    async_register_backup(hass)
     async_register_voice(hass)
+    # Move the CRA/ABS add-ons under the single panel (best-effort, once).
+    hass.async_create_task(async_tidy_sidebar(hass))
     return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: BentelAbsolutaConfigEntry) -> bool:
     coordinator: BentelAbsolutaCoordinator
-    if entry.data.get(CONF_HOST):
+    if entry.data.get(CONF_BRIDGE_TOKEN):
+        # Read through the BOSS ABS Install add-on, which holds the one session.
+        coordinator = BridgeCoordinator(hass, entry)
+    elif entry.data.get(CONF_HOST):
         coordinator = LocalCoordinator(hass, entry)
     else:
         session = async_get_clientsession(hass)

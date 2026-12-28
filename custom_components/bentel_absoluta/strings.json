@@ -2,12 +2,51 @@
   "config": {
     "step": {
       "user": {
-        "title": "Connect to your Bentel Absoluta panel",
+        "title": "How to reach your Bentel Absoluta panel",
+        "description": "Pick one way. You can change it later without losing anything.",
+        "menu_options": {
+          "cloud": "Cloud (serial + PIN)",
+          "local": "Home network (panel IP)",
+          "bridge": "Through the BOSS ABS Install add-on"
+        }
+      },
+      "cloud": {
+        "title": "Connect through the cloud",
         "description": "Enter the panel's serial number and PIN - the same two values the Absoluta app itself asks for. There's no separate account/login.",
         "data": {
           "name": "Name",
           "serial": "Panel serial",
           "pin": "PIN"
+        }
+      },
+      "local": {
+        "title": "Connect through the home network",
+        "description": "Home Assistant talks to the panel's own ABS-IP module directly, without the internet. It takes the panel's single integration session, so the mobile app and BOSS can't be connected at the same time.",
+        "data": {
+          "name": "Name",
+          "serial": "Panel serial",
+          "pin": "PIN",
+          "host": "IP address of the panel (ABS-IP module)",
+          "port": "Port"
+        },
+        "data_description": {
+          "host": "Reserve it in the router so that it does not change. Never open this port to the internet: the connection is not encrypted.",
+          "port": "3064 unless the installer changed it."
+        }
+      },
+      "bridge": {
+        "title": "Connect through the BOSS ABS Install add-on",
+        "description": "The add-on keeps the panel's single session and this integration reads it, so the add-on, this integration and the CRA receptora can all run at the same time. No PIN is needed here. The add-on is found by itself; only fill in the address to override it.",
+        "data": {
+          "name": "Name",
+          "serial": "Panel serial",
+          "bridge_token": "Bridge token (the add-on's)",
+          "bridge_url": "Add-on address (optional)"
+        },
+        "data_description": {
+          "serial": "Any identifier you like; it only names this panel in Home Assistant.",
+          "bridge_token": "The same token set in the BOSS ABS Install add-on options.",
+          "bridge_url": "Leave empty to find the add-on automatically. Example: http://0f39764b-boss-abs-install:8099"
         }
       },
       "reauth_confirm": {
@@ -253,6 +292,15 @@
     },
     "alexa_unavailable": {
       "message": "The Echo does not answer. Check that it is on and connected in Home Assistant."
+    },
+    "bridge_not_found": {
+      "message": "The BOSS ABS Install add-on could not be found. Check that it is installed and running."
+    },
+    "bridge_token": {
+      "message": "The add-on rejected the bridge token. Check it matches the one set in the add-on."
+    },
+    "arming_disabled": {
+      "message": "Arming is turned off in the BOSS ABS Install add-on. Turn on 'arming_enabled' in its options."
     }
   },
   "selector": {

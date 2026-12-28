@@ -53,7 +53,31 @@ La réception SIA DC-09 et par ligne téléphonique n'a été testée qu'avec un
 
 ## 🔗 Utiliser les deux
 
-Avec une Bentel Absoluta, installez les deux : l'intégration lit la centrale et CRA Receptora en reçoit l'alarme, la zone et l'utilisateur.
+Avec une Bentel Absoluta, installez les deux : l'intégration lit la centrale et CRA Receptora en reçoit l'alarme, la zone et l'utilisateur. Avec **BOSS ABS Install**, CRA peut en plus **piloter la centrale en partageant son unique session ITv2** (bridge) : mettez le même jeton dans les deux et activez `absoluta_bridge` dans CRA.
+
+### 🧩 Comment l'intégration se connecte (vous choisissez à l'installation)
+
+La centrale n'accepte **qu'une seule session ITv2 à la fois** ; en ajoutant l'intégration, vous choisissez donc comment elle lit la centrale. Modifiable ensuite sans rien perdre :
+
+| Mode | Demande | La session ITv2 ? | En même temps que l'add-on ? |
+|---|---|---|---|
+| **Cloud** | Numéro de série + PIN | Personne ne l'occupe | ✅ Oui |
+| **Réseau local** | IP de la centrale + PIN | L'intégration | ❌ BOSS à la demande |
+| **Bridge (BOSS)** | Le jeton de l'add-on (**découvert tout seul**) | L'add-on, partagée | ✅ Oui |
+
+En mode **bridge**, l'add-on, l'intégration et CRA fonctionnent **en même temps** : l'add-on garde la session et l'intégration la lit. La caméra de la zone est toujours enregistrée en cas d'alarme ; le journal détaillé des événements est assuré par CRA via Fibro.
+
+### 🧭 Un seul panneau « Bentel »
+
+L'intégration ajoute **une seule entrée « Bentel »** dans la barre latérale, avec trois onglets : **Bentel Absoluta** (le principal, l'alarme et le plan), **CRA** et **ABS** (les add-ons intégrés). La barre n'est pas encombrée de trois icônes : à la mise à jour, les entrées CRA et ABS sont rangées sous « Bentel » automatiquement et **sans perte de données** (réversible depuis chaque add-on).
+
+### 💾 Sauvegardes
+
+- **Intégration :** un bouton dans le panneau « Bentel » pour **télécharger et restaurer** le plan et les réglages (caméras, destinations, voix/Alexa).
+- **BOSS ABS Install :** un bouton **Sauvegarde** (onglet Configuration) qui télécharge l'instantané de configuration installateur.
+- **CRA Receptora :** export/import des abonnés et de l'historique, avec mot de passe facultatif.
+
+Toutes contiennent des données sensibles (codes, mots de passe) : conservez-les en lieu sûr.
 
 ## 🙏 Crédits et licences
 
