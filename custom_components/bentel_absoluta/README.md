@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="brand/logo.png" alt="Bentel Absoluta para Home Assistant" width="320">
+</p>
+
 # Bentel Absoluta — integración para Home Assistant
 
 Integración personalizada (HACS) para centrales **Bentel Absoluta / Absoluta Plus**.
