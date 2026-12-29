@@ -16,6 +16,7 @@ const T = {
         noHassio: "Esta pantalla necesita Home Assistant con Supervisor (HAOS).",
         notFound: (n) => `No se encuentra el add-on «${n}». Instálalo desde la tienda.`,
         loading: "Cargando…",
+        cardError: "No se pudo cargar la tarjeta de la alarma. Recarga la página.",
         backup: "💾 Copia de seguridad", restore: "♻️ Restaurar",
         backupHint: "Guarda o restaura el plano y los ajustes. Contiene contraseñas de cámaras: guárdalo en lugar seguro.",
         restored: (n) => `Restaurado en ${n} central(es).`, noData: "No hay nada que restaurar aquí." },
@@ -23,6 +24,7 @@ const T = {
         noHassio: "This screen needs Home Assistant with Supervisor (HAOS).",
         notFound: (n) => `The “${n}” add-on could not be found. Install it from the store.`,
         loading: "Loading…",
+        cardError: "Could not load the alarm card. Reload the page.",
         backup: "💾 Backup", restore: "♻️ Restore",
         backupHint: "Save or restore the floor plan and settings. It holds camera passwords: keep it safe.",
         restored: (n) => `Restored onto ${n} panel(s).`, noData: "Nothing to restore here." },
@@ -117,16 +119,49 @@ class BentelPanel extends HTMLElement {
     }
     root.append(body);
 
-    // The main screen is the integration's own card; it finds its entities.
-    const card = document.createElement("bentel-absoluta-card");
-    card.setConfig({});
-    if (this._hass) card.hass = this._hass;
-    this._screens.main._card = card;
-    this._screens.main.append(card);
-    this._screens.main.append(this._buildBackup());
+    // The main screen is the integration's own card. Build it asynchronously so
+    // a card that is not yet defined never breaks the whole panel.
+    this._buildMain(this._screens.main);
 
     this._select(this._active);
     this._syncMenu();
+  }
+
+  // ---- main screen: the integration's own card ----
+
+  async _buildMain(screen) {
+    screen.append(Object.assign(el("div", "note"), { textContent: T.loading }));
+    try {
+      await this._ensureCard();
+      const card = document.createElement("bentel-absoluta-card");
+      try { if (card.setConfig) card.setConfig({}); } catch (e) { /* card picks its own default */ }
+      if (this._hass) card.hass = this._hass;
+      screen._card = card;
+      screen.innerHTML = "";
+      screen.append(card);
+    } catch (err) {
+      screen.innerHTML = "";
+      screen.append(Object.assign(el("div", "note"), { textContent: T.cardError }));
+      // eslint-disable-next-line no-console
+      console.error("Bentel panel: card not available", err);
+    }
+    screen.append(this._buildBackup());
+  }
+
+  // Make sure the card element is defined; it is normally loaded on every
+  // dashboard, but a custom panel may render before that, so inject it here too.
+  _ensureCard() {
+    if (customElements.get("bentel-absoluta-card")) return Promise.resolve();
+    if (!this._cardInjected) {
+      this._cardInjected = true;
+      const s = document.createElement("script");
+      s.src = "/bentel_absoluta/bentel-absoluta-card.js";
+      document.head.append(s);
+    }
+    return Promise.race([
+      customElements.whenDefined("bentel-absoluta-card"),
+      new Promise((_, rej) => setTimeout(() => rej(new Error("card timeout")), 8000)),
+    ]);
   }
 
   _syncMenu() {
@@ -202,20 +237,26 @@ class BentelPanel extends HTMLElement {
   // ---- embed an add-on through its ingress ----
 
   async _embedAddon(screen, tab) {
+    screen.innerHTML = "";
     screen.append(Object.assign(el("div", "note"), { textContent: T.loading }));
     const hass = this._hass;
-    if (!hass || !hass.callApi) return this._fail(screen, T.noHassio);
+    if (!hass || !hass.callWS) return this._fail(screen, T.noHassio);
     try {
-      const addons = (await hass.callApi("GET", "hassio/addons")).data.addons || [];
+      // Discover the add-on through the Supervisor proxy over the websocket.
+      // This works even where the REST /api/hassio path is not reachable
+      // (behind a proxy, or with a long-lived token), unlike callApi.
+      const list = await this._sup("/addons");
+      const addons = (list && list.addons) || [];
       const found = addons.find((a) => String(a.slug || "").endsWith(tab.suffix));
       if (!found) return this._fail(screen, T.notFound(tab.label));
-      const info = (await hass.callApi("GET", `hassio/addons/${found.slug}/info`)).data || {};
-      const session = (await hass.callApi("POST", "hassio/ingress/session")).data.session;
-      document.cookie = `ingress_session=${session};path=/;SameSite=Strict`;
-      // Keep the ingress session alive while the panel is open.
-      this._keepAlive(session);
+      const info = await this._sup(`/addons/${found.slug}/info`);
+      const url = info && info.ingress_url;
+      if (!url) return this._fail(screen, T.notFound(tab.label));
+      // Create the ingress session: the REST response sets the ingress_session
+      // cookie the iframe needs (same as Home Assistant's own ingress view).
+      await this._newSession();
       const frame = document.createElement("iframe");
-      frame.src = info.ingress_url;
+      frame.src = url;
       frame.setAttribute("allow", "fullscreen; microphone; camera");
       screen.innerHTML = "";
       screen.append(frame);
@@ -223,6 +264,27 @@ class BentelPanel extends HTMLElement {
       this._fail(screen, T.noHassio);
       // eslint-disable-next-line no-console
       console.error("Bentel panel: could not embed", tab.suffix, err);
+    }
+  }
+
+  // Call a Supervisor endpoint over the websocket, falling back to the REST
+  // proxy if the websocket command is not available.
+  async _sup(endpoint, method = "get") {
+    try {
+      return await this._hass.callWS({ type: "supervisor/api", endpoint, method });
+    } catch (err) {
+      const r = await this._hass.callApi(method.toUpperCase() === "GET" ? "GET" : "POST", "hassio" + endpoint);
+      return r && r.data;
+    }
+  }
+
+  async _newSession() {
+    try {
+      const r = await this._hass.callApi("POST", "hassio/ingress/session");
+      const session = r && r.data && r.data.session;
+      if (session) this._keepAlive(session);
+    } catch (err) {
+      // The add-on may already have a live session; the iframe will still load.
     }
   }
 

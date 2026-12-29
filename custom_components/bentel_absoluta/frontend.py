@@ -89,8 +89,9 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
         return
     # The /addons list does not carry the `ingress` flag (only /info does), so
     # match by slug alone and just attempt to hide the panel - harmless for a
-    # non-ingress add-on. Mark done only once at least one was hidden (or none
-    # match), so a first boot before the add-ons exist keeps retrying later.
+    # non-ingress add-on. Mark done only once *every* target was hidden (or none
+    # match), so a first boot before the add-ons exist, or a partial failure,
+    # keeps retrying on later starts instead of giving up.
     targets = [a for a in addons if str(a.get("slug", "")).endswith(_TIDY_SUFFIXES)]
     hidden = 0
     for addon in targets:
@@ -109,5 +110,5 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
                     _LOGGER.debug("Hiding %s returned HTTP %s", slug, resp.status)
         except (ClientError, TimeoutError) as err:
             _LOGGER.debug("Could not hide the sidebar entry of %s: %s", slug, err)
-    if hidden or not targets:
+    if not targets or hidden == len(targets):
         await store.async_save({"done": True})

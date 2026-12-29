@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## 0.11.0 · 29/12/2026
+
+- **Arreglado el panel «Bentel» que salía con las pestañas vacías:** la tarjeta de
+  la pantalla principal ahora se carga aunque todavía no estuviera disponible, y
+  si fallara no deja en blanco el resto del panel.
+- **Pestañas CRA y ABS más robustas:** el panel localiza y embebe los add-ons por
+  el proxy del Supervisor sobre WebSocket (`supervisor/api`), que funciona también
+  detrás de proxy inverso, en vez de depender de la ruta REST `/api/hassio`.
+- **Recogido de iconos en la barra:** solo se da por hecho cuando **todos** los
+  add-ons objetivo se han ocultado; si falla alguno, se reintenta al siguiente
+  arranque.
+- Añadido un **README** dentro de `custom_components/bentel_absoluta/`.
+
 ## 0.10.1 · 29/12/2026
 
 - **Cambiar de modo de conexión sin reinstalar:** la **reconfiguración** ahora deja elegir entre **nube, red de casa y bridge**, conservando entidades, plano y opciones. Así puedes pasar una central ya configurada al **modo bridge** sin perder nada.
