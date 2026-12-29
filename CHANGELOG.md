@@ -1,5 +1,16 @@
 # Historial de cambios
 
+## 0.11.2 · 29/12/2026
+
+- **Panel «Bentel»: la pestaña principal ya no sale vacía.** Dentro de un panel
+  personalizado, la tarjeta no siempre recibía los registros de entidades y
+  dispositivos, así que decía «No hay ninguna central configurada». Ahora el
+  panel **carga esos registros y se los pasa a la tarjeta** si vinieran vacíos.
+- **Los add-ons CRA/ABS se mantienen recogidos bajo «Bentel».** Al actualizar un
+  add-on, el Supervisor vuelve a sacar su icono a la barra; ahora se **vuelve a
+  ocultar en cada arranque** (antes se hacía una sola vez). Se puede volver a
+  mostrar a mano con el interruptor «Mostrar en la barra lateral» del add-on.
+
 ## 0.11.1 · 29/12/2026
 
 - **Quitado el aviso de «Uso obsoleto del token de la API de Supervisor».** El

@@ -13,7 +13,6 @@ from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.hassio import is_hassio
-from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
 from .const import DOMAIN
@@ -67,13 +66,13 @@ async def async_register_panel(hass: HomeAssistant) -> None:
 
 
 async def async_tidy_sidebar(hass: HomeAssistant) -> None:
-    """Move the CRA and ABS add-ons under the unified panel: hide their own
-    sidebar entries so the bar is not cluttered. Runs once, is reversible (the
-    add-on's "Show in sidebar" toggle re-enables it), and never touches data.
+    """Keep the CRA and ABS add-ons tucked under the unified panel: hide their
+    own sidebar entries so the bar shows only "Bentel".
+
+    Re-checked on every start (and never cached as "done"), because updating an
+    add-on makes the Supervisor re-enable its sidebar entry. Reversible by hand
+    with the add-on's "Show in sidebar" toggle, and never touches data.
     """
-    store: Store[dict] = Store(hass, 1, f"{DOMAIN}_sidebar_tidy")
-    if (await store.async_load() or {}).get("done"):
-        return
     if not is_hassio(hass):
         return
     # Use Core's own Supervisor client (the SUPERVISOR_TOKEN HTTP calls are
@@ -87,20 +86,15 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
     except SupervisorError as err:
         _LOGGER.debug("Could not list add-ons to tidy the sidebar: %s", err)
         return
-    # Match by slug alone and just attempt to hide the panel - harmless for a
-    # non-ingress add-on. Mark done only once *every* target was hidden (or none
-    # match), so a first boot before the add-ons exist, or a partial failure,
-    # keeps retrying on later starts instead of giving up.
-    targets = [a for a in addons if str(a.slug or "").endswith(_TIDY_SUFFIXES)]
-    hidden = 0
-    for addon in targets:
+    for addon in addons:
+        slug = str(addon.slug or "")
+        if not slug.endswith(_TIDY_SUFFIXES):
+            continue
         try:
-            await client.addons.set_addon_options(
-                addon.slug, AddonsOptions(ingress_panel=False)
-            )
-            hidden += 1
-            _LOGGER.info("Hid the sidebar entry of %s (now under the Bentel panel)", addon.slug)
+            info = await client.addons.addon_info(slug)
+            if not info.ingress_panel:
+                continue  # already hidden (or not an ingress add-on)
+            await client.addons.set_addon_options(slug, AddonsOptions(ingress_panel=False))
+            _LOGGER.info("Hid the sidebar entry of %s (now under the Bentel panel)", slug)
         except SupervisorError as err:
-            _LOGGER.debug("Could not hide the sidebar entry of %s: %s", addon.slug, err)
-    if not targets or hidden == len(targets):
-        await store.async_save({"done": True})
+            _LOGGER.debug("Could not hide the sidebar entry of %s: %s", slug, err)

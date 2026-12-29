@@ -75,7 +75,7 @@ class BentelPanel extends HTMLElement {
     this._hass = hass;
     if (!this._built) this._build();
     const card = this._screens.main && this._screens.main._card;
-    if (card) card.hass = hass;
+    if (card) card.hass = this._cardHass(hass);
   }
   get hass() { return this._hass; }
 
@@ -133,9 +133,10 @@ class BentelPanel extends HTMLElement {
     screen.append(Object.assign(el("div", "note"), { textContent: T.loading }));
     try {
       await this._ensureCard();
+      await this._loadRegistries();
       const card = document.createElement("bentel-absoluta-card");
       try { if (card.setConfig) card.setConfig({}); } catch (e) { /* card picks its own default */ }
-      if (this._hass) card.hass = this._hass;
+      if (this._hass) card.hass = this._cardHass(this._hass);
       screen._card = card;
       screen.innerHTML = "";
       screen.append(card);
@@ -146,6 +147,48 @@ class BentelPanel extends HTMLElement {
       console.error("Bentel panel: card not available", err);
     }
     screen.append(this._buildBackup());
+  }
+
+  // The card finds its entities through hass.entities / hass.devices. A custom
+  // panel may be handed a hass where those registries are not populated yet, so
+  // the card would show "no panel configured". Load them once and inject them.
+  async _loadRegistries() {
+    if (this._reg) return;
+    const hass = this._hass;
+    const has = (o) => o && Object.keys(o).length > 0;
+    if (has(hass && hass.entities) && has(hass && hass.devices)) {
+      this._reg = { entities: hass.entities, devices: hass.devices };
+      return;
+    }
+    try {
+      const [ents, devs] = await Promise.all([
+        hass.callWS({ type: "config/entity_registry/list" }),
+        hass.callWS({ type: "config/device_registry/list" }),
+      ]);
+      const entities = {};
+      for (const e of ents || []) entities[e.entity_id] = e;
+      const devices = {};
+      for (const d of devs || []) devices[d.id] = d;
+      this._reg = { entities, devices };
+    } catch (err) {
+      this._reg = null; // fall back to whatever hass carries
+    }
+  }
+
+  // Give the card a hass that always has the registries, without touching the
+  // real hass (which the rest of Home Assistant shares).
+  _cardHass(hass) {
+    const has = (o) => o && Object.keys(o).length > 0;
+    if (!this._reg || (has(hass.entities) && has(hass.devices))) return hass;
+    const reg = this._reg;
+    return new Proxy(hass, {
+      get(target, prop) {
+        if (prop === "entities") return reg.entities;
+        if (prop === "devices") return reg.devices;
+        const value = target[prop];
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
   }
 
   // Make sure the card element is defined; it is normally loaded on every
