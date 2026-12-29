@@ -4,15 +4,15 @@ integration itself."""
 from __future__ import annotations
 
 import logging
-import os
 from pathlib import Path
 
-from aiohttp import ClientError, ClientTimeout
+from aiohasupervisor import SupervisorError
+from aiohasupervisor.models import AddonsOptions
 from homeassistant.components import frontend
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.storage import Store
 from homeassistant.loader import async_get_integration
 
@@ -25,7 +25,6 @@ PANEL = "bentel-panel.js"
 PANEL_URL_PATH = "bentel"
 # The add-ons whose own sidebar entry the unified panel replaces.
 _TIDY_SUFFIXES = ("cra_receptora", "boss_abs_install")
-_SUPERVISOR = "http://supervisor"
 
 
 async def async_register_card(hass: HomeAssistant) -> None:
@@ -75,40 +74,33 @@ async def async_tidy_sidebar(hass: HomeAssistant) -> None:
     store: Store[dict] = Store(hass, 1, f"{DOMAIN}_sidebar_tidy")
     if (await store.async_load() or {}).get("done"):
         return
-    token = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN")
-    if not token:
+    if not is_hassio(hass):
         return
-    session = async_get_clientsession(hass)
-    headers = {"Authorization": f"Bearer {token}"}
-    timeout = ClientTimeout(total=10)
+    # Use Core's own Supervisor client (the SUPERVISOR_TOKEN HTTP calls are
+    # deprecated and stop working in Home Assistant 2027.6). Imported here so a
+    # Core-only install (no Supervisor) never loads the hassio component.
+    from homeassistant.components.hassio import get_supervisor_client
+
+    client = get_supervisor_client(hass)
     try:
-        async with session.get(f"{_SUPERVISOR}/addons", headers=headers, timeout=timeout) as resp:
-            addons = (await resp.json()).get("data", {}).get("addons", [])
-    except (ClientError, TimeoutError, ValueError) as err:
+        addons = await client.addons.list()
+    except SupervisorError as err:
         _LOGGER.debug("Could not list add-ons to tidy the sidebar: %s", err)
         return
-    # The /addons list does not carry the `ingress` flag (only /info does), so
-    # match by slug alone and just attempt to hide the panel - harmless for a
+    # Match by slug alone and just attempt to hide the panel - harmless for a
     # non-ingress add-on. Mark done only once *every* target was hidden (or none
     # match), so a first boot before the add-ons exist, or a partial failure,
     # keeps retrying on later starts instead of giving up.
-    targets = [a for a in addons if str(a.get("slug", "")).endswith(_TIDY_SUFFIXES)]
+    targets = [a for a in addons if str(a.slug or "").endswith(_TIDY_SUFFIXES)]
     hidden = 0
     for addon in targets:
-        slug = str(addon.get("slug", ""))
         try:
-            async with session.post(
-                f"{_SUPERVISOR}/addons/{slug}/options",
-                headers=headers,
-                json={"ingress_panel": False},
-                timeout=timeout,
-            ) as resp:
-                if resp.status == 200:
-                    hidden += 1
-                    _LOGGER.info("Hid the sidebar entry of %s (now under the Bentel panel)", slug)
-                else:
-                    _LOGGER.debug("Hiding %s returned HTTP %s", slug, resp.status)
-        except (ClientError, TimeoutError) as err:
-            _LOGGER.debug("Could not hide the sidebar entry of %s: %s", slug, err)
+            await client.addons.set_addon_options(
+                addon.slug, AddonsOptions(ingress_panel=False)
+            )
+            hidden += 1
+            _LOGGER.info("Hid the sidebar entry of %s (now under the Bentel panel)", addon.slug)
+        except SupervisorError as err:
+            _LOGGER.debug("Could not hide the sidebar entry of %s: %s", addon.slug, err)
     if not targets or hidden == len(targets):
         await store.async_save({"done": True})

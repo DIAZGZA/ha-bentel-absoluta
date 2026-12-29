@@ -13,17 +13,18 @@ the plan and the automations stay exactly as they are when switching modes.
 from __future__ import annotations
 
 import logging
-import os
 from collections import Counter
 from datetime import timedelta
 from typing import Any
 
-from aiohttp import ClientError, ClientSession, ClientTimeout
+from aiohasupervisor import SupervisorError
+from aiohttp import ClientError, ClientTimeout
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.hassio import is_hassio
 from homeassistant.helpers.update_coordinator import UpdateFailed
 from homeassistant.util import dt as dt_util
 
@@ -48,7 +49,6 @@ from .coordinator import BentelAbsolutaCoordinator, Command
 
 _LOGGER = logging.getLogger(__name__)
 
-_SUPERVISOR = "http://supervisor"
 # The cloud counts zones/partitions from 0, the panel (and the add-on) from 1.
 _DEFAULT_SHIFT = -1
 # How the integration's arming enum maps to the add-on's /api/arm "mode".
@@ -64,51 +64,51 @@ class BridgeAuthError(BridgeError):
 
 
 async def async_discover_base(
-    session: ClientSession, explicit_url: str | None = None
+    hass: HomeAssistant, explicit_url: str | None = None
 ) -> str | None:
     """Where to reach the add-on bridge.
 
     1) the URL the user typed, if any; 2) otherwise the add-on's IP on the
-    Supervisor network, found with the integration's own Supervisor token (no
-    manual configuration). Home Assistant Core always has that token on a
-    supervised/HAOS install, which is the only place the add-on can run.
+    Supervisor network, found through Core's own Supervisor client (no manual
+    configuration). The add-on can only run on a supervised/HAOS install.
     """
     if explicit_url:
         return explicit_url.rstrip("/")
-    token = os.environ.get("SUPERVISOR_TOKEN") or os.environ.get("HASSIO_TOKEN")
-    if not token:
+    if not is_hassio(hass):
         return None
-    headers = {"Authorization": f"Bearer {token}"}
-    timeout = ClientTimeout(total=8)
+    # Use Core's own Supervisor client (SUPERVISOR_TOKEN HTTP calls are
+    # deprecated and stop working in Home Assistant 2027.6). Imported here so a
+    # Core-only install (no Supervisor) never loads the hassio component.
+    from homeassistant.components.hassio import get_supervisor_client
+
+    client = get_supervisor_client(hass)
     try:
-        async with session.get(f"{_SUPERVISOR}/addons", headers=headers, timeout=timeout) as resp:
-            addons = (await resp.json()).get("data", {}).get("addons", [])
+        addons = await client.addons.list()
         slug = next(
-            (a["slug"] for a in addons if str(a.get("slug", "")).endswith(BRIDGE_ADDON_SUFFIX)),
+            (a.slug for a in addons if str(a.slug or "").endswith(BRIDGE_ADDON_SUFFIX)),
             None,
         )
         if not slug:
             return None
-        async with session.get(
-            f"{_SUPERVISOR}/addons/{slug}/info", headers=headers, timeout=timeout
-        ) as resp:
-            ip_address = (await resp.json()).get("data", {}).get("ip_address")
-        if ip_address:
+        info = await client.addons.addon_info(slug)
+        ip_address = str(info.ip_address) if info.ip_address is not None else ""
+        if ip_address and ip_address != "0.0.0.0":
             return f"http://{ip_address}:{DEFAULT_BRIDGE_PORT}"
-    except (ClientError, TimeoutError, ValueError, KeyError) as err:
+    except SupervisorError as err:
         _LOGGER.debug("Could not locate the BOSS ABS Install add-on: %s", err)
     return None
 
 
-async def async_check_bridge(session: ClientSession, url: str, token: str) -> None:
+async def async_check_bridge(hass: HomeAssistant, url: str, token: str) -> None:
     """Config-flow validation: find the add-on and read its state once.
 
     Raises BridgeAuthError (bad/missing token) or BridgeError (not found or
     unreachable). Changes nothing on the panel.
     """
-    base = await async_discover_base(session, url or None)
+    base = await async_discover_base(hass, url or None)
     if not base:
         raise BridgeError("add-on not found")
+    session = async_get_clientsession(hass)
     headers = {"X-Bridge-Token": token}
     try:
         async with session.get(
@@ -186,7 +186,7 @@ class BridgeCoordinator(BentelAbsolutaCoordinator):
 
     async def _base_url(self) -> str:
         if not self._base:
-            self._base = await async_discover_base(self._session, self._explicit_url)
+            self._base = await async_discover_base(self.hass, self._explicit_url)
         if not self._base:
             raise UpdateFailed("The BOSS ABS Install add-on could not be found")
         return self._base

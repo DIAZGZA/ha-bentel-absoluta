@@ -278,9 +278,8 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
             await self.async_set_unique_id(user_input[CONF_SERIAL])
             self._abort_if_unique_id_configured()
             url = user_input.get(CONF_BRIDGE_URL, "").strip()
-            session = async_get_clientsession(self.hass)
             try:
-                await async_check_bridge(session, url, user_input[CONF_BRIDGE_TOKEN])
+                await async_check_bridge(self.hass, url, user_input[CONF_BRIDGE_TOKEN])
             except BridgeAuthError:
                 errors["base"] = "invalid_auth"
             except BridgeError:
@@ -442,9 +441,8 @@ class BentelAbsolutaConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             url = user_input.get(CONF_BRIDGE_URL, "").strip()
-            session = async_get_clientsession(self.hass)
             try:
-                await async_check_bridge(session, url, user_input[CONF_BRIDGE_TOKEN])
+                await async_check_bridge(self.hass, url, user_input[CONF_BRIDGE_TOKEN])
             except BridgeAuthError:
                 errors["base"] = "invalid_auth"
             except BridgeError:

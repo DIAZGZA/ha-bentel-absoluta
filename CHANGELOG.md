@@ -1,5 +1,13 @@
 # Historial de cambios
 
+## 0.11.1 · 29/12/2026
+
+- **Quitado el aviso de «Uso obsoleto del token de la API de Supervisor».** El
+  autodescubrimiento del add-on BOSS (modo bridge) y el recogido de los iconos de
+  la barra ya no llaman a la API del Supervisor con `SUPERVISOR_TOKEN` (que dejará
+  de funcionar en Home Assistant 2027.6): ahora usan el **cliente oficial del
+  Supervisor** del propio Core (`get_supervisor_client`). Sin cambios para ti.
+
 ## 0.11.0 · 29/12/2026
 
 - **Arreglado el panel «Bentel» que salía con las pestañas vacías:** la tarjeta de
