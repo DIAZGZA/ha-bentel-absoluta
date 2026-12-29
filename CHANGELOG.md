@@ -1,5 +1,18 @@
 # Historial de cambios
 
+## 0.11.3 · 29/12/2026
+
+- **Panel «Bentel»: la pantalla principal nunca se queda en blanco.** Ahora los
+  botones de copia de seguridad y un **sello de versión** («Bentel panel
+  v0.11.3») se pintan de inmediato, y la tarjeta de la alarma se monta aparte: si
+  tardara o fallara, verás el motivo en pantalla en vez de una página vacía. Esto
+  también sirve para confirmar de un vistazo que el navegador ya carga la versión
+  nueva (si no ves el sello, aún tienes el panel viejo en caché).
+- **Pestañas CRA y ABS detrás de proxy inverso.** La sesión de *ingress* de los
+  add-ons se crea ahora por **WebSocket** y se fija la cookie a mano, en lugar de
+  usar la ruta REST `/api/hassio/ingress/session`, que algunos proxys no exponen
+  (daba error 401 y dejaba la pestaña en blanco al acceder desde fuera de casa).
+
 ## 0.11.2 · 29/12/2026
 
 - **Panel «Bentel»: la pestaña principal ya no sale vacía.** Dentro de un panel

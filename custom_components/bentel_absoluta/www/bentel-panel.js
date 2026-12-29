@@ -10,6 +10,7 @@
  * nothing has to be configured by hand. Keeping all three here means the
  * sidebar is not cluttered with one entry each.
  */
+const PANEL_VERSION = "0.11.3";
 const LANG = (document.documentElement.lang || "es").slice(0, 2);
 const T = {
   es: { main: "Bentel Absoluta", cra: "CRA", abs: "ABS", menu: "Menú",
@@ -53,6 +54,7 @@ const STYLE = `
 .screen.main { padding: 12px; }
 iframe { border: 0; width: 100%; height: 100%; display: block; background: #fff; }
 .note { padding: 32px; text-align: center; color: var(--secondary-text-color); }
+.stamp { text-align: center; padding: 6px; opacity: .45; font-size: 11px; }
 .foot { margin-top: 16px; padding: 12px; border-top: 1px solid var(--divider-color);
   display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .foot .hint { flex: 1; min-width: 200px; color: var(--secondary-text-color); font-size: 13px; }
@@ -129,24 +131,37 @@ class BentelPanel extends HTMLElement {
 
   // ---- main screen: the integration's own card ----
 
-  async _buildMain(screen) {
-    screen.append(Object.assign(el("div", "note"), { textContent: T.loading }));
+  // Paint the backup footer and a version stamp SYNCHRONOUSLY first, so the
+  // screen can never end up blank even if the card mount hangs or throws. The
+  // card is mounted afterwards into its own host, in isolation.
+  _buildMain(screen) {
+    screen.innerHTML = "";
+    const host = el("div", "cardhost");
+    host.append(Object.assign(el("div", "note"), { textContent: T.loading }));
+    screen.append(host);
+    screen.append(this._buildBackup());
+    screen.append(Object.assign(el("div", "stamp"), { textContent: "Bentel panel v" + PANEL_VERSION }));
+    this._mountCard(host);
+  }
+
+  async _mountCard(host) {
     try {
       await this._ensureCard();
       await this._loadRegistries();
       const card = document.createElement("bentel-absoluta-card");
+      this._screens.main._card = card;
       try { if (card.setConfig) card.setConfig({}); } catch (e) { /* card picks its own default */ }
+      host.innerHTML = "";
+      host.append(card);
       if (this._hass) card.hass = this._cardHass(this._hass);
-      screen._card = card;
-      screen.innerHTML = "";
-      screen.append(card);
     } catch (err) {
-      screen.innerHTML = "";
-      screen.append(Object.assign(el("div", "note"), { textContent: T.cardError }));
+      host.innerHTML = "";
+      host.append(Object.assign(el("div", "note"), {
+        textContent: T.cardError + " [" + ((err && err.message) || err) + "]",
+      }));
       // eslint-disable-next-line no-console
       console.error("Bentel panel: card not available", err);
     }
-    screen.append(this._buildBackup());
   }
 
   // The card finds its entities through hass.entities / hass.devices. A custom
@@ -295,8 +310,11 @@ class BentelPanel extends HTMLElement {
       const info = await this._sup(`/addons/${found.slug}/info`);
       const url = info && info.ingress_url;
       if (!url) return this._fail(screen, T.notFound(tab.label));
-      // Create the ingress session: the REST response sets the ingress_session
-      // cookie the iframe needs (same as Home Assistant's own ingress view).
+      // Create the ingress session over the websocket and set the cookie by
+      // hand. Home Assistant's own ingress view uses the REST endpoint
+      // /api/hassio/ingress/session, but that path is not reachable behind some
+      // reverse proxies (it returns 401), while the websocket Supervisor proxy
+      // is. The iframe then carries the ingress_session cookie we set here.
       await this._newSession();
       const frame = document.createElement("iframe");
       frame.src = url;
@@ -312,20 +330,27 @@ class BentelPanel extends HTMLElement {
 
   // Call a Supervisor endpoint over the websocket, falling back to the REST
   // proxy if the websocket command is not available.
-  async _sup(endpoint, method = "get") {
+  async _sup(endpoint, method = "get", data) {
     try {
-      return await this._hass.callWS({ type: "supervisor/api", endpoint, method });
+      const msg = { type: "supervisor/api", endpoint, method };
+      if (data !== undefined) msg.data = data;
+      return await this._hass.callWS(msg);
     } catch (err) {
-      const r = await this._hass.callApi(method.toUpperCase() === "GET" ? "GET" : "POST", "hassio" + endpoint);
+      const r = await this._hass.callApi(method.toUpperCase() === "GET" ? "GET" : "POST", "hassio" + endpoint, data);
       return r && r.data;
     }
   }
 
   async _newSession() {
     try {
-      const r = await this._hass.callApi("POST", "hassio/ingress/session");
-      const session = r && r.data && r.data.session;
-      if (session) this._keepAlive(session);
+      const r = await this._sup("/ingress/session", "post");
+      const session = r && r.session;
+      if (session) {
+        // Set the cookie the iframe needs ourselves (the REST response would
+        // normally set it, but that path is blocked behind the proxy).
+        document.cookie = "ingress_session=" + session + "; path=/; SameSite=Lax; Secure";
+        this._keepAlive(session);
+      }
     } catch (err) {
       // The add-on may already have a live session; the iframe will still load.
     }
@@ -335,8 +360,7 @@ class BentelPanel extends HTMLElement {
     if (this._alive) return;
     this._alive = setInterval(() => {
       if (!this.isConnected) { clearInterval(this._alive); this._alive = null; return; }
-      if (this._hass && this._hass.callApi)
-        this._hass.callApi("POST", "hassio/ingress/validate_session", { session }).catch(() => {});
+      this._sup("/ingress/validate_session", "post", { session }).catch(() => {});
     }, 60000);
   }
 
